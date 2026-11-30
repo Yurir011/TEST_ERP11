@@ -7,7 +7,7 @@ import type { Material } from "../materials/types";
 import { matchSheetRow, sheetMatchCounts, type BomSheet } from "./bomSheet";
 
 /**
- * 올려 둔 BOM 엑셀(.xlsx)을 엑셀 모양 그대로 표로 보여 주는 창.
+ * 올려 둔 BOM 엑셀(.xlsx)을 엑셀 모양 그대로 표로 보여 주는 칸 (새 창이 아니라 파일 관리 아래에 펼쳐진다).
  * 맨 오른쪽 "자재 목록" 칸은 우리 자재관리의 자재와 맞춰 본 결과다 (등록됨 / 후보 여러 개 / 미등록).
  */
 export function BomSheetModal({ base, fileId, filename, onClose }: { base: string; fileId: number; filename: string; onClose: () => void }) {
@@ -47,20 +47,14 @@ export function BomSheetModal({ base, fileId, filename, onClose }: { base: strin
       });
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   const matches = useMemo(() => (data && materials ? data.rows.map((r) => matchSheetRow(data.columns, r, materials)) : null), [data, materials]);
   const counts = useMemo(() => (data && materials ? sheetMatchCounts(data.columns, data.rows, materials) : null), [data, materials]);
   const qtyCol = data ? data.columns.findIndex((c) => c.trim() === "수량") : -1;
   const noMaterials = materials !== null && materials.length === 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 sm:px-4" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="BOM 엑셀 보기" className="flex max-h-[92vh] w-full flex-col rounded-2xl bg-surface sm:max-w-[min(96vw,1200px)]" onClick={(e) => e.stopPropagation()}>
+    <div className="mt-4">
+      <div role="region" aria-label="BOM 엑셀 보기" className="flex max-h-[80vh] w-full flex-col rounded-2xl border border-border bg-surface">
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-3">
           <h3 className="min-w-0 break-all text-base font-semibold">{filename}</h3>
           {data && data.sheets.length > 1 && (

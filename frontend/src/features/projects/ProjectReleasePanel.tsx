@@ -273,7 +273,6 @@ export function ProjectReleasePanel({
           </button>
         </form>
       )}
-      {sheetFile && cur && <BomSheetModal base={`${base}/${cur.id}`} fileId={sheetFile.id} filename={sheetFile.filename} onClose={() => setSheetFile(null)} />}
       {error && <p className="mb-2 text-sm text-danger">{error}</p>}
       {rows === null && !error && <p className="py-4 text-center text-sm text-text-muted">불러오는 중...</p>}
 
@@ -429,6 +428,7 @@ export function ProjectReleasePanel({
           )}
         </div>
       )}
+      {sheetFile && cur && <BomSheetModal base={`${base}/${cur.id}`} fileId={sheetFile.id} filename={sheetFile.filename} onClose={() => setSheetFile(null)} />}
     </div>
   );
 }
