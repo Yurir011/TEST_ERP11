@@ -5,7 +5,7 @@ import { ApiError, apiDelete, apiGet, apiPost, apiPut, apiUploadForm, downloadFi
 import { todayISO } from "../../lib/date";
 import { logDebug, logError } from "../../lib/logger";
 import { formatBytes } from "../gerber/types";
-import { BomSheetModal } from "./BomSheetModal";
+import { BomSheetPanel } from "./BomSheetPanel";
 
 export type ReleaseCategory = "bom" | "gerber" | "pnp" | "kicad" | "step" | "firmware" | "gui";
 export const RELEASE_CATEGORIES: { key: ReleaseCategory; label: string; grouped: boolean }[] = [
@@ -428,7 +428,7 @@ export function ProjectReleasePanel({
           )}
         </div>
       )}
-      {sheetFile && cur && <BomSheetModal base={`${base}/${cur.id}`} fileId={sheetFile.id} filename={sheetFile.filename} onClose={() => setSheetFile(null)} />}
+      {sheetFile && cur && <BomSheetPanel projectId={projectId} base={`${base}/${cur.id}`} fileId={sheetFile.id} filename={sheetFile.filename} onClose={() => setSheetFile(null)} />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -68,4 +69,22 @@ class BomPendingReleaseIn(BaseModel):
     """보류해 둔 줄(재고가 모자라 빠졌던 자재)을 보류된 제품 개수만큼 출고한다."""
 
     line_ids: list[int] = Field(min_length=1, max_length=500)
+    release_date: date | None = None
+
+
+class BomSheetRowIn(BaseModel):
+    """BOM 엑셀의 한 줄(자재관리의 자재에 연결된 것만). quantity = 제품 1개당 수량, note = Reference number."""
+
+    material_id: int
+    quantity: int = Field(gt=0, le=MAX_QUANTITY)
+    note: str | None = Field(default=None, max_length=500)
+    action: Literal["release", "hold"]  # release = 이번에 출고, hold = 재고 부족으로 보류
+
+
+class BomSheetReleaseIn(BaseModel):
+    """BOM 엑셀 표에서 곧바로 출고한다: 표의 줄을 프로젝트 BOM 줄에 맞춰 두고(같은 자재는 합산) 출고·보류를 한 번에 처리한다."""
+
+    units: int = Field(gt=0, le=100_000)
+    rows: list[BomSheetRowIn] = Field(min_length=1, max_length=500)
+    source_name: str | None = Field(default=None, max_length=255)  # 출고 메모에 남길 엑셀 파일 이름
     release_date: date | None = None

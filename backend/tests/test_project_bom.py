@@ -187,3 +187,38 @@ def test_swap_material_only_before_release(client, db, make_user, auth_headers):
     db.flush()
     db.expire_all()
     assert client.put(f"/api/projects/{p.id}/bom/{line['id']}", json={"material_id": a.id}, headers=h).status_code == 400
+
+
+def test_release_sheet_syncs_lines_records_out_and_holds(client, db, make_user, make_client, auth_headers):
+    me = make_user(role=UserRole.employee)
+    h = auth_headers(me)
+    p = _project(db, make_client, me)
+    enough = _material(client, h, qty=1000, name="100nF")
+    short = _material(client, h, qty=50, name="Pogo Pin", sub_levels=[])
+    url = f"/api/projects/{p.id}/bom/release-sheet"
+    body = {
+        "units": 100,
+        "source_name": "BOM.xlsx",
+        "rows": [
+            {"material_id": enough["id"], "quantity": 2, "note": "C3 , C9", "action": "release"},
+            {"material_id": enough["id"], "quantity": 1, "note": "C44", "action": "release"},  # 같은 자재는 합산 (3개/제품)
+            {"material_id": short["id"], "quantity": 1, "note": "POGO1", "action": "hold"},
+        ],
+    }
+    lines = client.post(url, headers=h, json=body)
+    assert lines.status_code == 200, lines.text
+    by_mat = {x["material_id"]: x for x in lines.json()}
+    assert by_mat[enough["id"]]["quantity"] == 3 and by_mat[enough["id"]]["note"] == "C3 , C9, C44" and by_mat[enough["id"]]["released"] == 300
+    assert by_mat[enough["id"]]["current_qty"] == 700
+    assert by_mat[short["id"]]["pending_units"] == 100 and by_mat[short["id"]]["released"] == 0 and by_mat[short["id"]]["current_qty"] == 50
+    moves = client.get(f"/api/materials/{enough['id']}", headers=h).json()["movements"]
+    out = [m for m in moves if m["kind"] == "out"]
+    assert len(out) == 1 and out[0]["quantity"] == 300 and out[0]["reason"] == "생산 불출" and "BOM.xlsx" in out[0]["note"]
+
+    # 재고 부족인데 출고로 보내면 전체 취소 (아무것도 기록되지 않는다)
+    bad = client.post(url, headers=h, json={"units": 100, "rows": [{"material_id": enough["id"], "quantity": 1, "action": "release"}, {"material_id": short["id"], "quantity": 1, "action": "release"}]})
+    assert bad.status_code == 400
+    assert client.get(f"/api/materials/{enough['id']}", headers=h).json()["current_qty"] == 700
+    # 같은 자재를 출고/보류로 나누면 거절, 없는 자재도 거절
+    assert client.post(url, headers=h, json={"units": 1, "rows": [{"material_id": enough["id"], "quantity": 1, "action": "release"}, {"material_id": enough["id"], "quantity": 1, "action": "hold"}]}).status_code == 422
+    assert client.post(url, headers=h, json={"units": 1, "rows": [{"material_id": 99999, "quantity": 1, "action": "release"}]}).status_code == 400

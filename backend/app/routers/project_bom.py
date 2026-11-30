@@ -11,7 +11,7 @@ from app.models.material import CATEGORY_LABELS, IN_KINDS, Material, MaterialMov
 from app.models.project import Project
 from app.models.project_bom import ProjectBomLine
 from app.models.user import User
-from app.schemas.project_bom import BomLineCreate, BomLineOut, BomLineUpdate, BomPendingReleaseIn, BomReleaseIn
+from app.schemas.project_bom import BomLineCreate, BomLineOut, BomLineUpdate, BomPendingReleaseIn, BomReleaseIn, BomSheetReleaseIn
 
 router = APIRouter(prefix="/api/projects", tags=["project-bom"])
 logger = get_logger("ProjectBom")
@@ -272,4 +272,54 @@ def release_bom_pending(project_id: int, payload: BomPendingReleaseIn, db: Sessi
         line.pending_units = 0
     db.commit()
     logger.debug(f"[ProjectBom] 보류분 출고 완료: project_id={project_id}, lines={len(ids)}, by={current_user.id}")
+    return _all_lines_out(db, project_id)
+
+
+@router.post("/{project_id}/bom/release-sheet", response_model=list[BomLineOut])
+def release_bom_sheet(project_id: int, payload: BomSheetReleaseIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """BOM 엑셀 표의 줄을 프로젝트 BOM 줄로 맞춘 뒤(같은 자재는 수량 합산, 없으면 새로 만든다) 제품 units 개분을 출고하고, 재고 부족 줄은 보류분으로 남긴다.
+    출고는 자재관리 입출고 내역에 '생산 불출' 로 기록된다. 하나라도 재고가 모자라면 전체를 취소한다."""
+    project = db.query(Project).filter(Project.id == project_id).first()
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="프로젝트를 찾을 수 없습니다.")
+    logger.debug(f"[ProjectBom] 엑셀 출고 시도: project_id={project_id}, units={payload.units}, rows={len(payload.rows)}, file={payload.source_name}, by={current_user.id}")
+
+    # 같은 자재가 여러 줄이면 한 BOM 줄로 합친다 (수량 합산, Reference 이어 붙임). 한 자재의 처리(출고/보류)는 하나여야 한다.
+    merged: dict[int, dict] = {}
+    for r in payload.rows:
+        cur = merged.setdefault(r.material_id, {"quantity": 0, "refs": [], "action": r.action})
+        if cur["action"] != r.action:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="같은 자재가 출고와 보류로 나뉘어 있습니다.")
+        cur["quantity"] += r.quantity
+        if r.note:
+            cur["refs"].append(r.note)
+    for material_id in merged:
+        _material_or_400(db, material_id)
+
+    existing = {x.material_id: x for x in db.query(ProjectBomLine).filter(ProjectBomLine.project_id == project_id, ProjectBomLine.material_id.in_(list(merged))).all()}
+    line_for: dict[int, ProjectBomLine] = {}
+    for material_id, info in merged.items():
+        note = ", ".join(info["refs"])[:500] or None
+        line = existing.get(material_id)
+        if line is None:
+            m = db.query(Material).filter(Material.id == material_id).first()
+            line = ProjectBomLine(project_id=project_id, material_id=material_id, item_name=m.name, quantity=info["quantity"], note=note, created_by=current_user.id)
+            db.add(line)
+        else:
+            line.quantity = info["quantity"]
+            line.note = note
+        line_for[material_id] = line
+    db.flush()
+
+    release_ids = [line_for[mid].id for mid, info in merged.items() if info["action"] == "release"]
+    hold_ids = [line_for[mid].id for mid, info in merged.items() if info["action"] == "hold"]
+    by_id = _lock_and_load(db, project_id, release_ids + hold_ids)
+    plan = _plan_release(by_id, {i: by_id[i].quantity * payload.units for i in release_ids})
+    tail = f"BOM 엑셀 출고 · 제품 {payload.units:,}개분" + (f" · {payload.source_name}" if payload.source_name else "")
+    _record_out(plan, project, tail, payload.release_date or date.today(), current_user.id)
+    for i in hold_ids:
+        by_id[i].pending_units = (by_id[i].pending_units or 0) + payload.units
+        logger.debug(f"[ProjectBom] 엑셀 출고 보류: line_id={i}, +{payload.units}개분 → {by_id[i].pending_units}")
+    db.commit()
+    logger.debug(f"[ProjectBom] 엑셀 출고 완료: project_id={project_id}, released={len(release_ids)}, held={len(hold_ids)}, by={current_user.id}")
     return _all_lines_out(db, project_id)
