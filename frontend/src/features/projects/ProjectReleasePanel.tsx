@@ -340,7 +340,17 @@ export function ProjectReleasePanel({
                 <b className="text-sm">{catInfo.label}</b>
                 <span className="text-xs text-text-muted">· {cur.version}</span>
                 {cat === "bom" && (
-                  <button type="button" onClick={onOpenBom} className="ml-auto rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-medium hover:border-primary">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // 올려 둔 BOM 엑셀이 있으면 그 표를 화면으로 열고(가장 나중에 올린 것), 없으면 프로젝트 BOM 줄 목록을 연다
+                      const xlsx = [...catFiles].reverse().find((f) => /\.xls[xm]$/i.test(f.filename));
+                      logDebug("ProjectRelease", `BOM 표 열기: ${xlsx ? `엑셀 id=${xlsx.id}` : "BOM 줄 목록"}`);
+                      if (xlsx) setSheetFile(xlsx);
+                      else onOpenBom();
+                    }}
+                    className="ml-auto rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-medium hover:border-primary"
+                  >
                     BOM 표 열기
                   </button>
                 )}
