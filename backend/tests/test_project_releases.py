@@ -54,3 +54,28 @@ def test_update_and_delete_release_removes_files(client, db, make_user, make_cli
     assert edited["version"] == "V.1.01.000" and edited["release_date"] == "2026-07-01"
     assert client.delete(f"{base}/{rid}", headers=h).status_code == 204
     assert client.get(base, headers=h).json() == [] and list(tmp_path.iterdir()) == []
+
+
+def test_view_bom_sheet_reads_visible_sheet(client, db, make_user, make_client, auth_headers, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    _, h, base = _setup(db, make_user, make_client, auth_headers, tmp_path, monkeypatch)
+    rid = client.post(base, headers=h, json={"version": "V.1.00.000"}).json()["id"]
+    sample = Path(__file__).resolve().parents[2] / "docs" / "BOM.xlsx"
+    up = lambda cat, name, data: client.post(f"{base}/{rid}/files", headers=h, data={"category": cat}, files=[("files", (name, data, "application/octet-stream"))]).json()["files"]
+    files = up("bom", "BOM.xlsx", sample.read_bytes())
+    fid = files[0]["id"]
+    res = client.get(f"{base}/{rid}/files/{fid}/sheet", headers=h)
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["sheet"] == body["sheets"][-1] and len(body["sheets"]) == 1  # 숨김 시트는 빠진다
+    assert body["columns"][:5] == ["No", "Item", "Reference number", "레이어", "파트명"]
+    assert body["columns"][-1] == "비고" and len(body["rows"]) == 37
+    assert body["rows"][0][2] == "U1" and body["rows"][0][4] == "MC96F8216SUBN(T)"
+    cap = next(r for r in body["rows"] if r[2] == "C16")
+    assert cap[body["columns"].index("Tolerance")] == "10%"  # 엑셀 0.1 → 10%
+    assert client.get(f"{base}/{rid}/files/{fid}/sheet?sheet=없는시트", headers=h).status_code == 400
+    bad = up("bom", "memo.txt", b"abc")[1]["id"]
+    assert client.get(f"{base}/{rid}/files/{bad}/sheet", headers=h).status_code == 400
+    broken = up("bom", "broken.xlsx", b"not excel")[2]["id"]
+    assert client.get(f"{base}/{rid}/files/{broken}/sheet", headers=h).status_code == 400

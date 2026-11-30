@@ -5,6 +5,7 @@ import { ApiError, apiDelete, apiGet, apiPost, apiPut, apiUploadForm, downloadFi
 import { todayISO } from "../../lib/date";
 import { logDebug, logError } from "../../lib/logger";
 import { formatBytes } from "../gerber/types";
+import { BomSheetModal } from "./BomSheetModal";
 
 export type ReleaseCategory = "bom" | "gerber" | "pnp" | "kicad" | "step" | "firmware" | "gui";
 export const RELEASE_CATEGORIES: { key: ReleaseCategory; label: string; grouped: boolean }[] = [
@@ -66,6 +67,7 @@ export function ProjectReleasePanel({
   const [version, setVersion] = useState("");
   const [date, setDate] = useState(todayISO());
   const [busy, setBusy] = useState(false);
+  const [sheetFile, setSheetFile] = useState<ReleaseFile | null>(null); // 화면으로 보고 있는 BOM 엑셀
   const input = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
@@ -196,6 +198,11 @@ export function ProjectReleasePanel({
 
   async function download(f: ReleaseFile) {
     if (!cur) return;
+    if (f.category === "bom" && /\.xls[xm]$/i.test(f.filename)) {
+      logDebug("ProjectRelease", `BOM 엑셀 화면으로 보기: id=${f.id}`);
+      setSheetFile(f);
+      return;
+    }
     try {
       await downloadFile(`${base}/${cur.id}/files/${f.id}/file`, f.filename);
     } catch (err) {
@@ -224,7 +231,7 @@ export function ProjectReleasePanel({
         ) : (
           <span aria-hidden>📄</span>
         )}
-        <button type="button" onClick={() => void download(f)} title="눌러서 받기" className="min-w-0 break-all text-left hover:text-primary hover:underline">
+        <button type="button" onClick={() => void download(f)} title={f.category === "bom" && /\.xls[xm]$/i.test(f.filename) ? "눌러서 화면으로 보기" : "눌러서 받기"} className="min-w-0 break-all text-left hover:text-primary hover:underline">
           {f.filename}
         </button>
         <button type="button" onClick={() => void renameFile(f)} title="파일 이름 바꾸기" aria-label={`${f.filename} 이름 바꾸기`} className="shrink-0 rounded px-1 text-xs hover:bg-surface">
@@ -266,6 +273,7 @@ export function ProjectReleasePanel({
           </button>
         </form>
       )}
+      {sheetFile && cur && <BomSheetModal base={`${base}/${cur.id}`} fileId={sheetFile.id} filename={sheetFile.filename} onClose={() => setSheetFile(null)} />}
       {error && <p className="mb-2 text-sm text-danger">{error}</p>}
       {rows === null && !error && <p className="py-4 text-center text-sm text-text-muted">불러오는 중...</p>}
 

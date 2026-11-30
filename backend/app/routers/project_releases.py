@@ -16,6 +16,7 @@ from app.models.project import Project
 from app.models.project_release import GROUPED_CATEGORIES, RELEASE_CATEGORIES, RELEASE_GROUPS, ProjectRelease, ProjectReleaseFile
 from app.models.user import User
 from app.schemas.project_release import ReleaseFileOut, ReleaseFileRename, ReleaseIn, ReleaseOut
+from app.services.bom_sheet import BomSheetError, read_bom_sheet
 
 router = APIRouter(prefix="/api/projects", tags=["project-releases"])
 logger = get_logger("ProjectRelease")
@@ -183,6 +184,30 @@ def download_release_file(project_id: int, release_id: int, file_id: int, db: Se
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="저장된 파일을 찾을 수 없습니다.")
     logger.debug(f"[ProjectRelease] 받기: release_id={release_id}, id={file_id}, by={current_user.id}")
     return FileResponse(f.file_path, media_type="application/octet-stream", filename=f.filename)
+
+
+@router.get("/{project_id}/releases/{release_id}/files/{file_id}/sheet")
+def view_release_bom_sheet(
+    project_id: int,
+    release_id: int,
+    file_id: int,
+    sheet: str | None = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """BOM 항목에 올린 엑셀(.xlsx)을 표(머리글·줄)로 읽어 돌려준다. 화면에서 그대로 보여 주기 위한 것."""
+    f = _file_or_404(db, project_id, release_id, file_id)
+    if f.category != "bom" or not f.filename.lower().endswith((".xlsx", ".xlsm")):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="BOM 항목의 엑셀(.xlsx) 파일만 화면으로 볼 수 있습니다.")
+    if not os.path.isfile(f.file_path):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="저장된 파일을 찾을 수 없습니다.")
+    logger.debug(f"[ProjectRelease] BOM 엑셀 보기: release_id={release_id}, id={file_id}, sheet={sheet}, by={current_user.id}")
+    with open(f.file_path, "rb") as fh:
+        content = fh.read()
+    try:
+        return read_bom_sheet(content, sheet)
+    except BomSheetError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
 @router.delete("/{project_id}/releases/{release_id}/files/{file_id}", response_model=ReleaseOut)
