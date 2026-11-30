@@ -8,6 +8,7 @@ import { isAdminRole } from "../../lib/auth";
 import { logDebug, logError } from "../../lib/logger";
 import { BulkLevelsModal } from "./BulkLevelsModal";
 import { CodeText } from "./CodeText";
+import { SPEC_COLUMNS, SPEC_ITEMS, SPEC_LABELS, canonicalItem, parseValue, specFields, type SpecField } from "./circuitSpec";
 import { NewMaterialButton } from "./NewMaterialButton";
 import { LIST_TABS, formatQtyPerReel, matchKeyword, matchTab, type ListTab, type Material } from "./types";
 
@@ -26,6 +27,26 @@ function compareLevels(a: string[], b: string[]): number {
     if (c) return c;
   }
   return 0;
+}
+
+/** 표준 칸으로 적힌 자재끼리: Item 순서(엑셀) → 값 크기(작은 것부터) → 패키지 → 허용오차 → 제조사. 한쪽이라도 예전 방식이면 null (예전 비교를 쓴다). */
+function compareSpec(a: Material, b: Material): number | null {
+  if (!a.spec || !b.spec) return null;
+  const rank = (m: Material) => {
+    const i = SPEC_ITEMS.indexOf(canonicalItem(m.spec!.item));
+    return i < 0 ? SPEC_ITEMS.length : i;
+  };
+  const byItem = rank(a) - rank(b) || collator.compare(a.spec.item ?? "", b.spec.item ?? "");
+  if (byItem) return byItem;
+  const pa = parseValue(a.spec.value);
+  const pb = parseValue(b.spec.value);
+  if (pa && pb && pa.kind === pb.kind && pa.v !== pb.v) return pa.v - pb.v;
+  return (
+    collator.compare(a.spec.part_name ?? a.spec.value ?? "", b.spec.part_name ?? b.spec.value ?? "") ||
+    collator.compare(a.spec.package ?? "", b.spec.package ?? "") ||
+    collator.compare(a.spec.tolerance ?? "", b.spec.tolerance ?? "") ||
+    collator.compare(a.spec.maker ?? "", b.spec.maker ?? "")
+  );
 }
 
 export function MaterialsPage() {
@@ -65,17 +86,17 @@ export function MaterialsPage() {
     () =>
       (rows ?? [])
         .filter((m) => matchTab(m, tab) && matchKeyword(m, keyword))
-        .sort((a, b) => compareLevels(a.sub_levels, b.sub_levels) || collator.compare(a.name, b.name) || a.code.localeCompare(b.code)),
+        .sort((a, b) => (compareSpec(a, b) ?? (compareLevels(a.sub_levels, b.sub_levels) || collator.compare(a.name, b.name))) || a.code.localeCompare(b.code)),
     [rows, tab, keyword],
   );
   // 대분류마다 카드 하나. 카드 안에는 중분류·소분류(더 깊으면 그 아래 단계도)를 칸마다 그대로 적는다 (합치지 않는다)
   const groups = useMemo(() => {
     const out: { key: string; label: string; items: Material[]; depth: number }[] = [];
     for (const m of shown) {
-      const key = m.sub_levels[0] ?? "";
+      const key = m.spec?.item ? `item:${canonicalItem(m.spec.item)}` : (m.sub_levels[0] ?? "");
       const last = out[out.length - 1];
       if (last && last.key === key) last.items.push(m);
-      else out.push({ key, label: key || "분류 없음", items: [m], depth: 2 });
+      else out.push({ key, label: key.startsWith("item:") ? key.slice(5) : key || "분류 없음", items: [m], depth: 2 });
     }
     for (const g of out) g.depth = Math.max(2, ...g.items.map((m) => m.sub_levels.length - 1));
     return out;
@@ -212,6 +233,11 @@ export function MaterialsPage() {
           const ids = g.items.map((m) => m.id);
           const picked = ids.filter((id) => selected.has(id)).length;
           const total = g.items.reduce((sum, m) => sum + m.current_qty, 0);
+          const specTable = g.items.every((m) => m.spec);
+          // 열: 그 Item 에 쓰는 칸 + 값이 하나라도 적힌 칸. CAP·resistor 의 파트명은 선택 칸이라 적은 자재가 있을 때만 보인다 (비어 있는 열은 보이지 않는다)
+          const specCols: SpecField[] = specTable
+            ? SPEC_COLUMNS.filter((c) => g.items.some((m) => !!m.spec![c] || (specFields(m.spec!.item).includes(c) && !(c === "part_name" && ["CAP", "resistor"].includes(canonicalItem(m.spec!.item))))))
+            : [];
           return (
             <section key={g.key || "(none)"} className="bg-surface border border-border rounded-2xl overflow-hidden">
               <header className="flex flex-wrap items-center gap-3 px-4 py-2.5 bg-bg border-b border-border">
@@ -241,12 +267,18 @@ export function MaterialsPage() {
                     <tr className="border-b border-border">
                       <th className="py-2.5 pl-4 pr-0 w-px" />
                       <th className="py-2.5 px-5 font-medium whitespace-nowrap text-center">품목 코드</th>
-                      {Array.from({ length: g.depth }, (_, d) => (
-                        <th key={d} className="py-2.5 px-5 font-medium whitespace-nowrap text-center">
-                          {LEVEL_HEADS[d] ?? `${d + 2}단계 분류`}
-                        </th>
-                      ))}
-                      <th className="py-2.5 px-5 font-medium text-left">품명</th>
+                      {specTable
+                        ? specCols.map((c) => (
+                            <th key={c} className="py-2.5 px-5 font-medium whitespace-nowrap text-center">
+                              {SPEC_LABELS[c]}
+                            </th>
+                          ))
+                        : Array.from({ length: g.depth }, (_, d) => (
+                            <th key={d} className="py-2.5 px-5 font-medium whitespace-nowrap text-center">
+                              {LEVEL_HEADS[d] ?? `${d + 2}단계 분류`}
+                            </th>
+                          ))}
+                      {!specTable && <th className="py-2.5 px-5 font-medium text-left">품명</th>}
                       <th className="py-2.5 px-5 font-medium text-right whitespace-nowrap">개수</th>
                     </tr>
                   </thead>
@@ -275,12 +307,25 @@ export function MaterialsPage() {
                         <td className="py-3 px-5 whitespace-nowrap text-center">
                           <CodeText code={m.code} />
                         </td>
-                        {Array.from({ length: g.depth }, (_, d) => (
-                          <td key={d} className="py-3 px-5 text-center text-text-muted [overflow-wrap:anywhere]">
-                            {m.sub_levels[d + 1] || <span className="opacity-60">-</span>}
-                          </td>
-                        ))}
-                        <td className="py-3 px-5 text-left font-semibold [overflow-wrap:anywhere]">{m.name}</td>
+                        {specTable ? (
+                          specCols.map((c) => {
+                            const main = c === (m.spec!.part_name ? "part_name" : "value"); // 품명이 되는 칸은 굵게
+                            return (
+                              <td key={c} className={`py-3 px-5 text-center [overflow-wrap:anywhere] ${main ? "font-semibold text-text" : "text-text-muted"}`}>
+                                {m.spec![c] || <span className="opacity-60">-</span>}
+                              </td>
+                            );
+                          })
+                        ) : (
+                          <>
+                            {Array.from({ length: g.depth }, (_, d) => (
+                              <td key={d} className="py-3 px-5 text-center text-text-muted [overflow-wrap:anywhere]">
+                                {m.sub_levels[d + 1] || <span className="opacity-60">-</span>}
+                              </td>
+                            ))}
+                            <td className="py-3 px-5 text-left font-semibold [overflow-wrap:anywhere]">{m.name}</td>
+                          </>
+                        )}
                         <td className="py-3 px-5 text-right font-bold tabular-nums whitespace-nowrap">{formatQtyPerReel(m.current_qty, m.current_reels)}</td>
                       </tr>
                     ))}

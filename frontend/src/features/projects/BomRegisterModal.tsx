@@ -2,6 +2,8 @@ import { X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError, apiGet, apiPost } from "../../lib/api";
 import { logDebug, logError } from "../../lib/logger";
+import { CircuitSpecFields, previewNameLevels } from "../materials/CircuitSpecFields";
+import { EMPTY_SPEC, canonicalItem, specFields, type MaterialSpec } from "../materials/circuitSpec";
 import { SubLevelEditor } from "../materials/SubLevelTree";
 import { CATEGORY_CHIPS, type MaterialDetail } from "../materials/types";
 
@@ -9,14 +11,27 @@ import { CATEGORY_CHIPS, type MaterialDetail } from "../materials/types";
  * BOM 에 적은 자재가 재고 목록(자재관리)에 없을 때 새로 등록하는 창.
  * 품목·품명·속성만 적어 만들고(재고는 0개), 입고 개수는 자재관리에서 따로 기록한다. 등록이 끝나면 만든 자재를 돌려준다.
  */
-export function BomRegisterModal({ initialName, onClose, onRegistered }: { initialName: string; onClose: () => void; onRegistered: (m: MaterialDetail) => void }) {
+export function BomRegisterModal({
+  initialName,
+  initialSpec,
+  onClose,
+  onRegistered,
+}: {
+  initialName: string;
+  /** BOM 엑셀 줄에서 읽은 표준 칸 (Item·Value·패키지…). 있으면 회로부품 입력칸에 미리 채워진다 */
+  initialSpec?: MaterialSpec;
+  onClose: () => void;
+  onRegistered: (m: MaterialDetail) => void;
+}) {
   const [chipKey, setChipKey] = useState("ic-general");
   const [name, setName] = useState(initialName);
+  const [spec, setSpec] = useState<MaterialSpec>(initialSpec ?? EMPTY_SPEC);
   const [levels, setLevels] = useState<string[]>(["", "", ""]);
   const [history, setHistory] = useState<string[][]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const chip = CATEGORY_CHIPS.find((c) => c.key === chipKey) ?? CATEGORY_CHIPS[0];
+  const specMode = chip.category === "ic"; // 회로부품은 BOM 엑셀 표와 같은 칸으로 적는다
 
   useEffect(() => {
     apiGet<{ levels: string[][] }>("/api/materials/level-history")
@@ -28,7 +43,10 @@ export function BomRegisterModal({ initialName, onClose, onRegistered }: { initi
     e.preventDefault();
     if (busy) return;
     const clean = name.trim();
-    if (!clean) return setError("품명을 입력해 주세요.");
+    if (specMode) {
+      if (!canonicalItem(spec.item)) return setError("Item 을 골라 주세요.");
+      if (!previewNameLevels(spec).name) return setError(specFields(spec.item)[0] === "value" ? "Value(값)를 입력해 주세요." : "파트명을 입력해 주세요.");
+    } else if (!clean) return setError("품명을 입력해 주세요.");
     setBusy(true);
     setError(null);
     try {
@@ -36,8 +54,9 @@ export function BomRegisterModal({ initialName, onClose, onRegistered }: { initi
       const saved = await apiPost<MaterialDetail>("/api/materials", {
         category: chip.category,
         kind: chip.kind,
-        name: clean,
-        sub_levels: levels.map((v) => v.trim()).filter(Boolean),
+        name: specMode ? "" : clean,
+        ...(specMode ? { spec } : {}),
+        sub_levels: specMode ? [] : levels.map((v) => v.trim()).filter(Boolean),
         memo: null,
       });
       logDebug("BomRegister", `자재관리에 등록 성공: id=${saved.id}, code=${saved.code}`);
@@ -83,23 +102,31 @@ export function BomRegisterModal({ initialName, onClose, onRegistered }: { initi
           ))}
         </div>
 
+        {specMode ? (
+          <div className="mb-4">
+            <CircuitSpecFields spec={spec} onChange={setSpec} />
+          </div>
+        ) : (
+          <>
         <label htmlFor="bom-reg-name" className="block text-xs text-text-muted mb-1.5">
-          품명
-        </label>
-        <input
-          id="bom-reg-name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoFocus
-          className="w-full rounded-lg border border-border px-3 py-2.5 text-base sm:text-sm outline-none focus:border-primary bg-bg mb-4"
-        />
-
-        <p className="text-xs text-text-muted mb-2">
-          속성 <span className="opacity-70">· 비워도 됩니다</span>
-        </p>
-        <div className="mb-4">
-          <SubLevelEditor levels={levels} onChange={setLevels} history={history} />
-        </div>
+            품명
+          </label>
+          <input
+            id="bom-reg-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            autoFocus
+            className="w-full rounded-lg border border-border px-3 py-2.5 text-base sm:text-sm outline-none focus:border-primary bg-bg mb-4"
+          />
+  
+          <p className="text-xs text-text-muted mb-2">
+            속성 <span className="opacity-70">· 비워도 됩니다</span>
+          </p>
+          <div className="mb-4">
+            <SubLevelEditor levels={levels} onChange={setLevels} history={history} />
+          </div>
+          </>
+        )}
 
         {error && <p className="text-sm text-danger mb-3">{error}</p>}
         <div className="flex justify-end gap-2">

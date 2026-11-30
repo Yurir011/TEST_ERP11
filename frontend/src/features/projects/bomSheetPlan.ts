@@ -1,3 +1,4 @@
+import { sheetSpecs } from "../materials/circuitSpec";
 import type { Material } from "../materials/types";
 import { matchSheetRow } from "./bomSheet";
 
@@ -15,6 +16,8 @@ export interface PlanRow {
   /** 같은 자재가 여러 줄이면 자재 전체 필요량 기준으로 계산한다 */
   remain: number | null;
   short: number;
+  /** 후보가 여럿이어서 재고가 가장 넉넉한 자재를 자동으로 골랐다 (사람이 바꿀 수 있다) */
+  auto: boolean;
 }
 
 const norm = (s: string) => s.trim().toLowerCase();
@@ -33,24 +36,33 @@ export function sheetRef(columns: string[], row: string[]): string {
   return i < 0 ? "" : (row[i] ?? "").trim();
 }
 
-/** 줄마다 자재(자동 일치 또는 사람이 고른 것)·필요·재고·부족/잔여를 계산한다. picks: 줄 번호 → 사람이 고른 자재 id */
-export function buildPlan(columns: string[], rows: string[][], units: number, materials: Material[], picks: Record<number, number> = {}): PlanRow[] {
+/** 후보가 여럿일 때: 필요한 개수를 채울 수 있는 것 중 재고가 가장 많은 자재, 모두 모자라면 재고가 가장 많은 자재 */
+function bestCandidate(candidates: Material[], need: number): Material {
+  const sorted = [...candidates].sort((a, b) => b.current_qty - a.current_qty || a.code.localeCompare(b.code));
+  return sorted.find((m) => m.current_qty >= need) ?? sorted[0];
+}
+
+/** 줄마다 자재(자동 일치 또는 사람이 고른 것)·필요·재고·부족/잔여를 계산한다. picks: 줄 번호 → 사람이 고른 자재 id.
+ * autoPick: 후보가 여럿이면 재고가 넉넉한 자재를 자동으로 고른다 (사람이 고르면 그것이 우선). */
+export function buildPlan(columns: string[], rows: string[][], units: number, materials: Material[], picks: Record<number, number> = {}, autoPick = false): PlanRow[] {
   const byId = new Map(materials.map((m) => [m.id, m]));
+  const specs = sheetSpecs(columns, rows);
   const base = rows.map((row, idx) => {
     const qty = sheetQty(columns, row);
-    const match = matchSheetRow(columns, row, materials);
+    const match = matchSheetRow(columns, row, materials, specs[idx]);
     const picked = picks[idx] !== undefined ? byId.get(picks[idx]) : undefined;
-    const material = picked ?? (match.state === "one" ? match.materials[0] : null);
-    return { idx, qty, match, material };
+    const auto = !picked && autoPick && match.state === "many" && qty !== null;
+    const material = picked ?? (match.state === "one" ? match.materials[0] : auto ? bestCandidate(match.materials, qty * units) : null);
+    return { idx, qty, match, material, auto };
   });
   const perUnit = new Map<number, number>(); // 자재별 제품 1개당 합계 (같은 자재가 여러 줄일 때)
   for (const b of base) if (b.qty !== null && b.material) perUnit.set(b.material.id, (perUnit.get(b.material.id) ?? 0) + b.qty);
-  return base.map<PlanRow>(({ idx, qty, match, material }) => {
-    if (qty === null) return { idx, qty, need: 0, state: "skip", material, candidates: match.materials, stock: material?.current_qty ?? null, remain: null, short: 0 };
+  return base.map<PlanRow>(({ idx, qty, match, material, auto }) => {
+    if (qty === null) return { idx, qty, need: 0, state: "skip", material, candidates: match.materials, stock: material?.current_qty ?? null, remain: null, short: 0, auto: false };
     const need = qty * units;
-    if (!material) return { idx, qty, need, state: match.state === "many" ? "choose" : "unmatched", material: null, candidates: match.materials, stock: null, remain: null, short: 0 };
+    if (!material) return { idx, qty, need, state: match.state === "many" ? "choose" : "unmatched", material: null, candidates: match.materials, stock: null, remain: null, short: 0, auto: false };
     const remain = material.current_qty - (perUnit.get(material.id) ?? qty) * units;
-    return { idx, qty, need, state: remain < 0 ? "short" : "ok", material, candidates: match.materials, stock: material.current_qty, remain, short: Math.max(0, -remain) };
+    return { idx, qty, need, state: remain < 0 ? "short" : "ok", material, candidates: match.materials, stock: material.current_qty, remain, short: Math.max(0, -remain), auto };
   });
 }
 

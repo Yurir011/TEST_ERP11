@@ -4,6 +4,8 @@ import { DialogContext } from "../../components/ui/dialog/useDialog";
 import { ApiError, apiGet, apiPost, apiPut } from "../../lib/api";
 import { todayISO } from "../../lib/date";
 import { logDebug, logError } from "../../lib/logger";
+import { CircuitSpecFields, previewNameLevels, specSuggestions } from "./CircuitSpecFields";
+import { EMPTY_SPEC, canonicalItem, specFields, type MaterialSpec } from "./circuitSpec";
 import { PrefixBadge, prefixFor } from "./CodeText";
 import { QtyInput, emptyQty, qtyIncomplete, qtyPayload, qtyReels, qtyTotal, type QtyState } from "./QtyInput";
 import { SubLevelEditor } from "./SubLevelTree";
@@ -16,6 +18,7 @@ import {
   type MaterialCategory,
   type MaterialDetail,
   type MaterialInput,
+  type Material,
   type MaterialKind,
 } from "./types";
 
@@ -39,6 +42,9 @@ export function MaterialForm({ basePath }: { basePath: string }) {
   const [name, setName] = useState("");
   const [levels, setLevels] = useState<string[]>(["", "", ""]);
   const [history, setHistory] = useState<string[][]>([]);
+  const [spec, setSpec] = useState<MaterialSpec>(EMPTY_SPEC); // 회로부품 표준 칸
+  const [legacy, setLegacy] = useState(false); // 예전 방식(품명+속성)으로 적은 회로부품을 고치는 중
+  const [suggest, setSuggest] = useState<ReturnType<typeof specSuggestions>>({});
   const [memo, setMemo] = useState("");
   const [showMemo, setShowMemo] = useState(false);
   const [inDate, setInDate] = useState(todayISO());
@@ -54,6 +60,12 @@ export function MaterialForm({ basePath }: { basePath: string }) {
   }, []);
 
   useEffect(() => {
+    apiGet<Material[]>("/api/materials?category=ic")
+      .then((r) => setSuggest(specSuggestions(Array.isArray(r) ? r : [])))
+      .catch((err) => logError("MaterialForm", "이전 입력값 불러오기 실패 (입력은 계속 가능)", err));
+  }, []);
+
+  useEffect(() => {
     if (editingId === null) return;
     logDebug("MaterialForm", `수정할 자재 불러오기: id=${editingId}`);
     apiGet<MaterialDetail>(`/api/materials/${editingId}`)
@@ -62,6 +74,8 @@ export function MaterialForm({ basePath }: { basePath: string }) {
         setKind(m.kind);
         setName(m.name);
         setLevels(m.sub_levels);
+        if (m.spec) setSpec(m.spec);
+        setLegacy(m.category === "ic" && !m.spec);
         setMemo(m.memo ?? "");
         setShowMemo(!!m.memo);
       })
@@ -75,6 +89,9 @@ export function MaterialForm({ basePath }: { basePath: string }) {
   const cleanLevels = levels.map((v) => v.trim()).filter(Boolean);
   const total = qtyTotal(inQty);
   const needKind = category === "ic" && kind === null;
+  const specMode = category === "ic" && !legacy; // 회로부품은 BOM 엑셀 표와 같은 칸으로 적는다
+  const specView = specMode ? previewNameLevels(spec) : null;
+  const specMissing = !specMode ? null : !canonicalItem(spec.item) ? "Item 을 골라 주세요." : specView?.name ? null : specFields(spec.item)[0] === "value" ? "Value(값)를 입력해 주세요." : specFields(spec.item)[0] === "part_name" && specFields(spec.item).includes("value") ? "파트명이나 Value 를 입력해 주세요." : "파트명을 입력해 주세요.";
 
   /** 품목 칩 한 개를 누른다. 회로부품은 전용/범용이 칩 하나씩이라 누르면 종류까지 함께 정해진다. */
   function pickChip(c: MaterialCategory, k: MaterialKind | null) {
@@ -87,13 +104,15 @@ export function MaterialForm({ basePath }: { basePath: string }) {
     if (busy) return;
     setError(null);
     if (needKind) return setError("회로부품은 전용 또는 범용을 골라주세요.");
+    if (specMissing) return setError(specMissing);
     const qty = qtyPayload(inQty);
     if (!isEdit && qtyIncomplete(inQty)) return setError("릴 구성의 개수와 릴 수를 모두 입력해주세요.");
     const body: MaterialInput = {
       category,
       kind: category === "ic" ? kind : null,
-      name: name.trim(),
-      sub_levels: cleanLevels, // 비워 둔 칸은 건너뛴다
+      name: specMode ? "" : name.trim(), // 회로부품은 서버가 칸에서 품명·분류를 만든다
+      ...(specMode ? { spec } : {}),
+      sub_levels: specMode ? [] : cleanLevels, // 비워 둔 칸은 건너뛴다
       memo: memo.trim() || null,
       ...(!isEdit && qty ? { initial_in: { movement_date: inDate, ...qty } } : {}),
     };
@@ -113,7 +132,9 @@ export function MaterialForm({ basePath }: { basePath: string }) {
     }
   }
 
-  const pathParts = [CATEGORY_LABELS[category], ...(category === "ic" && kind ? [MATERIAL_KIND_LABELS[kind]] : []), ...cleanLevels];
+  const shownLevels = specView ? specView.levels : cleanLevels;
+  const shownName = specView ? specView.name : name.trim();
+  const pathParts = [CATEGORY_LABELS[category], ...(category === "ic" && kind ? [MATERIAL_KIND_LABELS[kind]] : []), ...shownLevels];
 
   return (
     <form onSubmit={handleSubmit} className="bg-surface border border-border rounded-2xl p-5 sm:p-8 max-w-2xl">
@@ -136,27 +157,35 @@ export function MaterialForm({ basePath }: { basePath: string }) {
         })}
       </div>
 
+      {specMode ? (
+        <div className="mb-6">
+          <CircuitSpecFields spec={spec} onChange={setSpec} suggest={suggest} />
+        </div>
+      ) : (
+        <>
       <div className="mb-6">
-        <p className="text-xs text-text-muted mb-2">
-          속성 <span className="opacity-70">· 비워도 됩니다</span>
-        </p>
-        <SubLevelEditor levels={levels} onChange={setLevels} history={history} />
-      </div>
-
-      <div className="mb-6">
-        <label htmlFor="material-name" className="block text-xs text-text-muted mb-2">
-          품명
-        </label>
-        <input
-          id="material-name"
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={200}
-          placeholder="예: STM32F103C8T6"
-          className={`${inputCls} w-full`}
-        />
-      </div>
+          <p className="text-xs text-text-muted mb-2">
+            속성 <span className="opacity-70">· 비워도 됩니다</span>
+          </p>
+          <SubLevelEditor levels={levels} onChange={setLevels} history={history} />
+        </div>
+  
+        <div className="mb-6">
+          <label htmlFor="material-name" className="block text-xs text-text-muted mb-2">
+            품명
+          </label>
+          <input
+            id="material-name"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={200}
+            placeholder="예: STM32F103C8T6"
+            className={`${inputCls} w-full`}
+          />
+        </div>
+        </>
+      )}
 
       {!isEdit && (
         <div className="mb-5">
@@ -183,10 +212,10 @@ export function MaterialForm({ basePath }: { basePath: string }) {
         <p className="text-sm flex flex-wrap items-center gap-x-2 gap-y-1">
           {prefix && <PrefixBadge prefix={prefix} />}
           <span className="text-text-muted" data-testid="preview-path">
-            {pathParts.join(" › ") || levelPath(cleanLevels)}
+            {pathParts.join(" › ") || levelPath(shownLevels)}
           </span>
           <span className="text-text-muted">·</span>
-          <b className="break-all">{name.trim() || "품명"}</b>
+          <b className="break-all">{shownName || "품명"}</b>
           {!isEdit && total > 0 && <span className="text-text-muted">· {formatReelQty(total, inQty.unit === "reel" ? qtyReels(inQty) : null)}</span>}
         </p>
       </div>

@@ -19,6 +19,7 @@ from app.schemas.material import (
     MaterialDetailOut,
     MaterialIn,
     MaterialOut,
+    MaterialSpec,
     MovementBrief,
     MovementIn,
     MovementOut,
@@ -78,6 +79,18 @@ def _next_code(db: Session, prefix: str) -> str:
     return f"{prefix}-{(last or 0) + 1:04d}"
 
 
+_SPEC_FIELDS = ("item", "part_name", "cap_type", "voltage", "value", "package", "tolerance", "maker")
+
+
+def _spec(m: Material) -> MaterialSpec | None:
+    return MaterialSpec(**{k: getattr(m, k) for k in _SPEC_FIELDS}) if m.item else None
+
+
+def _set_spec(m: Material, spec: MaterialSpec | None) -> None:
+    for k in _SPEC_FIELDS:
+        setattr(m, k, getattr(spec, k) if spec else None)
+
+
 def _out(m: Material) -> MaterialOut:
     return MaterialOut(
         id=m.id,
@@ -88,6 +101,7 @@ def _out(m: Material) -> MaterialOut:
         kind_label=KIND_LABELS.get(m.kind) if m.kind else None,
         name=m.name,
         sub_levels=list(m.sub_levels or []),
+        spec=_spec(m),
         current_qty=_stock(m),
         current_reels=_reels(m),
         last_in=_latest(m, ("in", "add")),
@@ -217,6 +231,7 @@ def create_material(payload: MaterialIn, response: Response, db: Session = Depen
         memo=payload.memo,
         created_by=current_user.id,
     )
+    _set_spec(m, payload.spec)
     db.add(m)
     if payload.initial_in is not None:
         i = payload.initial_in
@@ -247,6 +262,7 @@ def update_material(material_id: int, payload: MaterialIn, db: Session = Depends
         m.code = _next_code(db, new_prefix)
     m.name = payload.name
     m.sub_levels = payload.sub_levels
+    _set_spec(m, payload.spec)
     m.memo = payload.memo
     db.commit()
     m = _get_or_404(db, material_id)
@@ -294,6 +310,9 @@ def bulk_update_levels(payload: MaterialBulkLevelsIn, db: Session = Depends(get_
     if len(found) != len(ids):
         logger.debug(f"[Materials] 분류 일괄 변경 실패: 없는 자재 포함, 요청={len(ids)}건, 확인={len(found)}건")
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="이미 삭제되었거나 없는 자재가 포함되어 있습니다. 목록을 새로고침해 주세요.")
+    structured = [m.code for m in found if m.item]
+    if structured:  # 표준 칸으로 적은 자재의 분류는 칸에서 만들어지므로 한꺼번에 바꾸지 않는다
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"표준 칸(Item·Value 등)으로 적은 자재는 분류를 한꺼번에 바꿀 수 없습니다. 상세 화면에서 칸별로 고쳐 주세요: {', '.join(structured[:5])}")
     for m in found:
         m.sub_levels = payload.sub_levels
     db.commit()

@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.services.material_spec import clean_spec, derive_name_levels, spec_problem
+
 MAX_SUB_LEVELS = 10  # 속성 단계는 필요하면 늘려 쓸 수 있지만 무한정은 아니다
 MAX_QUANTITY = 1_000_000_000
 
@@ -88,10 +90,24 @@ class InitialInIn(_Qty):
     movement_date: date
 
 
+class MaterialSpec(BaseModel):
+    """회로부품 표준 칸 (BOM 엑셀 표와 같은 틀). 값·허용오차·전압은 저장할 때 표준 표기로 통일된다."""
+
+    item: str | None = Field(default=None, max_length=40)
+    part_name: str | None = Field(default=None, max_length=200)
+    cap_type: str | None = Field(default=None, max_length=40)
+    voltage: str | None = Field(default=None, max_length=40)
+    value: str | None = Field(default=None, max_length=80)
+    package: str | None = Field(default=None, max_length=60)
+    tolerance: str | None = Field(default=None, max_length=40)
+    maker: str | None = Field(default=None, max_length=100)
+
+
 class MaterialIn(BaseModel):
     category: Category
     kind: MaterialKind | None = None  # 회로부품이면 필수(전용/범용), 다른 항목은 쓰지 않는다
-    name: str
+    name: str = ""  # 회로부품 표준 칸(spec)을 쓰면 칸에서 자동으로 만든다
+    spec: MaterialSpec | None = None  # 회로부품만. 쓰면 name·sub_levels 는 spec 에서 만든다
     sub_levels: list[str] = []  # 비어 있는 단계는 건너뛰고 채운 것만 위에서부터 차례로 저장한다
     memo: str | None = None
     initial_in: InitialInIn | None = None  # 등록하면서 처음 입고를 함께 기록 (수정에서는 쓰지 않는다)
@@ -99,10 +115,7 @@ class MaterialIn(BaseModel):
     @field_validator("name")
     @classmethod
     def _name(cls, v: str) -> str:
-        v = v.strip()
-        if not v:
-            raise ValueError("이름을 입력해주세요.")
-        return v
+        return v.strip()
 
     @field_validator("sub_levels")
     @classmethod
@@ -125,6 +138,16 @@ class MaterialIn(BaseModel):
             raise ValueError("회로부품은 전용 또는 범용을 골라주세요.")
         if self.category != "ic":
             self.kind = None
+            self.spec = None  # 표준 칸은 회로부품만 쓴다
+        if self.spec is not None:
+            cleaned = clean_spec(self.spec.model_dump())
+            problem = spec_problem(cleaned)
+            if problem:
+                raise ValueError(problem)
+            self.spec = MaterialSpec(**cleaned)
+            self.name, self.sub_levels = derive_name_levels(cleaned)
+        elif not self.name:
+            raise ValueError("이름을 입력해주세요.")
         return self
 
 
@@ -200,6 +223,7 @@ class MaterialOut(BaseModel):
     kind_label: str | None = None
     name: str
     sub_levels: list[str]
+    spec: MaterialSpec | None = None  # 회로부품 표준 칸 (예전 방식으로 적은 자재는 None)
     current_qty: int
     current_reels: int | None = None  # 릴로 기록한 입출고가 있을 때만: 릴 수 합계 (입고 + 추가 입고 − 출고)
     last_in: MovementBrief | None

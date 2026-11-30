@@ -5,6 +5,7 @@ import { SOFT_BADGE } from "../../components/ui/softBadge";
 import { ApiError, apiGet, apiPost, downloadFile } from "../../lib/api";
 import { logDebug, logError } from "../../lib/logger";
 import type { Material, MaterialDetail } from "../materials/types";
+import { sheetSpecs } from "../materials/circuitSpec";
 import type { BomLine } from "./bom";
 import { BomRegisterModal } from "./BomRegisterModal";
 import type { BomSheet } from "./bomSheet";
@@ -50,6 +51,7 @@ export function BomSheetPanel({ projectId, base, fileId, filename, onClose }: { 
   const [busy, setBusy] = useState(false);
   const [releaseError, setReleaseError] = useState<string | null>(null);
   const [registerFor, setRegisterFor] = useState<{ idx: number; name: string } | null>(null);
+  const rowSpecs = useMemo(() => (data ? sheetSpecs(data.columns, data.rows) : []), [data]);
 
   useEffect(() => {
     let alive = true;
@@ -96,7 +98,7 @@ export function BomSheetPanel({ projectId, base, fileId, filename, onClose }: { 
   const unitsNum = Number(units);
   const unitsValid = Number.isInteger(unitsNum) && unitsNum >= 1 && unitsNum <= 100000;
   const noMaterials = materials !== null && materials.length === 0;
-  const plan = useMemo<PlanRow[] | null>(() => (data && materials ? buildPlan(data.columns, data.rows, unitsValid ? unitsNum : 1, materials, picks) : null), [data, materials, unitsNum, unitsValid, picks]);
+  const plan = useMemo<PlanRow[] | null>(() => (data && materials ? buildPlan(data.columns, data.rows, unitsValid ? unitsNum : 1, materials, picks, true) : null), [data, materials, unitsNum, unitsValid, picks]);
   const summary = useMemo(() => (plan ? summarizePlan(plan, excluded) : null), [plan, excluded]);
   const maxUnits = useMemo(() => (plan ? maxProducible(plan) : null), [plan]);
   const lineByMaterial = useMemo(() => new Map(bomLines.flatMap((l) => (l.material_id === null ? [] : [[l.material_id, l] as const]))), [bomLines]);
@@ -164,6 +166,19 @@ export function BomSheetPanel({ projectId, base, fileId, filename, onClose }: { 
   function linkCell(p: PlanRow) {
     if (!data) return null;
     if (noMaterials) return "-";
+    if (p.material && p.candidates.length > 1) {
+      // 같은 부품의 자재가 여럿(제조사별 등): 재고가 넉넉한 것을 자동으로 골라 두고, 바꿀 수 있다
+      return (
+        <select aria-label="자재 바꾸기" value={p.material.id} onChange={(e) => setPicks((x) => ({ ...x, [p.idx]: Number(e.target.value) }))} className={inputCls} title={p.auto ? "재고가 넉넉한 자재를 자동으로 골랐습니다" : undefined}>
+          {p.candidates.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.code} {m.spec?.maker ?? ""} {m.spec?.tolerance ?? ""} (재고 {fmt(m.current_qty)})
+              {m.id === p.material!.id && p.auto ? " · 자동" : ""}
+            </option>
+          ))}
+        </select>
+      );
+    }
     if (p.material) {
       return (
         <span title={`${p.material.name}${p.material.sub_levels.length ? ` · ${p.material.sub_levels.join(" / ")}` : ""}`} className={`px-2 py-0.5 font-semibold ${SOFT_BADGE.green}`}>
@@ -369,7 +384,7 @@ export function BomSheetPanel({ projectId, base, fileId, filename, onClose }: { 
           </>
         )}
       </div>
-      {registerFor && <BomRegisterModal initialName={registerFor.name} onClose={() => setRegisterFor(null)} onRegistered={(m) => void handleRegistered(m)} />}
+      {registerFor && <BomRegisterModal initialName={registerFor.name} initialSpec={rowSpecs[registerFor.idx]} onClose={() => setRegisterFor(null)} onRegistered={(m) => void handleRegistered(m)} />}
     </div>
   );
 }

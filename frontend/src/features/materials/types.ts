@@ -1,5 +1,8 @@
 import { SOFT_BADGE } from "../../components/ui/softBadge";
+import type { MaterialSpec } from "./circuitSpec";
 import { matchesWithUnits } from "./unitSearch";
+
+export type { MaterialSpec } from "./circuitSpec";
 
 // "ic" 는 저장 값이고 화면에는 "회로부품"으로 보인다.
 export type MaterialCategory = "ic" | "injection" | "subsidiary" | "packaging" | "consumable";
@@ -69,6 +72,8 @@ export interface ReelGroup {
 
 export interface Material {
   id: number;
+  /** 회로부품 표준 칸 (예전 방식으로 적은 자재는 null) */
+  spec?: MaterialSpec | null;
   code: string;
   category: MaterialCategory;
   category_label: string;
@@ -120,6 +125,8 @@ export interface MaterialInput {
   category: MaterialCategory;
   kind: MaterialKind | null;
   name: string;
+  /** 회로부품은 표준 칸으로 적는다 (품명·분류는 서버가 칸에서 만든다) */
+  spec?: MaterialSpec | null;
   sub_levels: string[];
   memo: string | null;
   initial_in?: ({ movement_date: string } & QtyPayload) | null;

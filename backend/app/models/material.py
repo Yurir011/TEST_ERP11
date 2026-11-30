@@ -50,6 +50,16 @@ class Material(Base):
     # 속성: 위 단계부터 순서대로. 비어 있는 단계는 저장하지 않는다 (예: ["MCU", "ARM Cortex-M3", "LQFP48"])
     sub_levels: Mapped[list[str]] = mapped_column(ARRAY(String(100)), default=list, server_default="{}")
     memo: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # 회로부품 표준 칸 (BOM 엑셀 표와 같은 틀: Item · 파트명 · 유형 · 전압 · Value · 패키지 · Tolerance · 제조사). 비어 있으면 예전 방식(name + sub_levels)으로 적은 자재다.
+    # 칸을 적으면 name·sub_levels 는 이 칸들에서 자동으로 만든다 (app/services/material_spec.py).
+    item: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    part_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    cap_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    voltage: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    value: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    package: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    tolerance: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    maker: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
