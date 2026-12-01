@@ -95,6 +95,31 @@ export function BomSheetPanel({ projectId, base, fileId, filename, onClose }: { 
     void loadBomLines();
   }, [loadMaterials, loadBomLines]);
 
+  // 다른 화면에서 자재를 등록·입고하고 돌아오면 최신 자재·재고로 다시 맞춘다 (창 포커스·탭 복귀·1분 간격)
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshAll = useCallback(async () => {
+    logDebug("BomSheet", "자재·재고 새로고침");
+    setRefreshing(true);
+    try {
+      await Promise.all([loadMaterials(), loadBomLines()]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loadMaterials, loadBomLines]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshAll();
+    };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    const timer = window.setInterval(onVisible, 60_000);
+    return () => {
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
+    };
+  }, [refreshAll]);
+
   const unitsNum = Number(units);
   const unitsValid = Number.isInteger(unitsNum) && unitsNum >= 1 && unitsNum <= 100000;
   const noMaterials = materials !== null && materials.length === 0;
@@ -250,10 +275,13 @@ export function BomSheetPanel({ projectId, base, fileId, filename, onClose }: { 
               ))}
             </select>
           )}
+          <button type="button" onClick={() => void refreshAll()} disabled={refreshing} className="ml-auto rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-bg disabled:opacity-60">
+            {refreshing ? "새로고침 중..." : "자재 새로고침"}
+          </button>
           <button
             type="button"
             onClick={() => void downloadFile(`${base}/files/${fileId}/file`, filename).catch((err) => logError("BomSheet", "파일 받기 실패", err))}
-            className="ml-auto rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-bg"
+            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-bg"
           >
             엑셀 받기
           </button>
