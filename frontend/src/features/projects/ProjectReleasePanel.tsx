@@ -300,13 +300,11 @@ export function ProjectReleasePanel({
                       setExpanded(true);
                     }
                   }}
-                  className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left ${expanded && cur?.id === r.id ? "border-primary bg-tile-blue" : "border-transparent hover:bg-bg"}`}
+                  className={`flex w-full items-center gap-2 rounded-lg border px-[9px] py-[5px] text-left leading-tight ${expanded && cur?.id === r.id ? "border-primary bg-tile-blue" : "border-transparent hover:bg-bg"}`}
                 >
                   <span className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-text-muted" aria-hidden />
-                  <span className="min-w-0">
-                    <b className="block truncate text-sm">{r.version}</b>
-                    <span className="text-xs text-text-muted">{fmtDate(r.release_date)}</span>
-                  </span>
+                  <b className="min-w-0 flex-1 truncate text-[13px]">{r.version}</b>
+                  <span className="shrink-0 text-[11px] text-text-muted tabular-nums">{fmtDate(r.release_date)}</span>
                 </button>
               </div>
             ))}
