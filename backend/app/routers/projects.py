@@ -1,4 +1,6 @@
 import os
+import shutil
+import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -191,6 +193,35 @@ def get_project(project_id: int, db: Session = Depends(get_db), current_user: Us
     return _outs(db, [_get_project_or_404(project_id, db)])[0]
 
 
+
+def _copy_release_files(db: Session, source: Project, target: Project, user_id: int) -> None:
+    """원본의 파일 버전(BOM·Gerber·Pick Place·KiCad·STEP·Firmware·GUI)을 모든 버전·모든 파일째 새 프로젝트로 복사한다.
+    실제 파일도 따로 복사해서, 한쪽 프로젝트나 파일을 지워도 다른 쪽이 남는다."""
+    releases = (
+        db.query(ProjectRelease)
+        .options(selectinload(ProjectRelease.files))
+        .filter(ProjectRelease.project_id == source.id)
+        .order_by(ProjectRelease.id)
+        .all()
+    )
+    copied = 0
+    for rel in releases:
+        new_release = ProjectRelease(project_id=target.id, version=rel.version, release_date=rel.release_date, created_by=user_id)
+        db.add(new_release)
+        db.flush()
+        for f in rel.files:
+            if not os.path.isfile(f.file_path):
+                logger.warning(f"[Projects] 파일 복사 건너뜀(원본 파일 없음): {f.file_path}")
+                continue
+            dest = os.path.join(os.path.dirname(f.file_path), f"{target.id}_rel{new_release.id}_{f.category}_{uuid.uuid4().hex}")
+            shutil.copyfile(f.file_path, dest)
+            new_release.files.append(
+                ProjectReleaseFile(category=f.category, group=f.group, filename=f.filename, file_path=dest, file_size=f.file_size, created_by=user_id)
+            )
+            copied += 1
+    logger.debug(f"[Projects] 파일 복사: from={source.id}, to={target.id}, versions={len(releases)}, files={copied}")
+
+
 @router.post("", response_model=ProjectOut, status_code=status.HTTP_201_CREATED)
 def create_project(
     payload: ProjectCreate, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
@@ -274,6 +305,8 @@ def create_project(
                         created_by=current_user.id,
                     )
                 )
+        if payload.copy_bom:
+            _copy_release_files(db, source, project, current_user.id)
         logger.debug(
             f"[Projects] 기존 프로젝트에서 불러오기: new={project.id}, from={source.id}, series_id={project.series_id}, "
             f"stages={payload.copy_stages}, bom={payload.copy_bom}"

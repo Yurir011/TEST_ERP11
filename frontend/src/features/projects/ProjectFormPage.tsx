@@ -198,7 +198,7 @@ export function ProjectFormPage() {
               </label>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={copyBom} onChange={(e) => setCopyBom(e.target.checked)} />
-                BOM 가져오기
+                파일 가져오기 (BOM 자재 목록과 올려 둔 모든 파일)
               </label>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={linkSeries} onChange={(e) => setLinkSeries(e.target.checked)} />

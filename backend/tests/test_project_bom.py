@@ -222,3 +222,29 @@ def test_release_sheet_syncs_lines_records_out_and_holds(client, db, make_user, 
     # 같은 자재를 출고/보류로 나누면 거절, 없는 자재도 거절
     assert client.post(url, headers=h, json={"units": 1, "rows": [{"material_id": enough["id"], "quantity": 1, "action": "release"}, {"material_id": enough["id"], "quantity": 1, "action": "hold"}]}).status_code == 422
     assert client.post(url, headers=h, json={"units": 1, "rows": [{"material_id": 99999, "quantity": 1, "action": "release"}]}).status_code == 400
+
+
+def test_next_round_copies_bom_lines(client, db, make_user, make_client, auth_headers):
+    me = make_user(role=UserRole.employee)
+    h = auth_headers(me)
+    p = _project(db, make_client, me)
+    m = _material(client, h, qty=100)
+    assert client.post(f"/api/projects/{p.id}/bom", headers=h, json={"material_id": m["id"], "quantity": 5}).status_code == 201
+    res = client.post("/api/projects", headers=h, json={"name": p.name, "client_id": p.client_id, "from_project_id": p.id, "copy_stages": True, "copy_bom": True, "link_series": True})
+    assert res.status_code == 201, res.text
+    lines = client.get(f"/api/projects/{res.json()['id']}/bom", headers=h).json()
+    assert [(x["material_id"], x["quantity"]) for x in lines] == [(m["id"], 5)]
+
+
+def test_next_round_copies_all_release_files(client, db, make_user, make_client, auth_headers):
+    me = make_user(role=UserRole.employee)
+    h = auth_headers(me)
+    p = _project(db, make_client, me)
+    rel = client.post(f"/api/projects/{p.id}/releases", headers=h, json={"version": "V.0.01.001"}).json()
+    up = client.post(f"/api/projects/{p.id}/releases/{rel['id']}/files", headers=h, data={"category": "bom"}, files=[("files", ("bom.xlsx", b"PK-fake", "application/octet-stream"))])
+    assert up.status_code == 201, up.text
+    assert client.post(f"/api/projects/{p.id}/releases/{rel['id']}/files", headers=h, data={"category": "gerber"}, files=[("files", ("g.zip", b"zip-fake", "application/octet-stream"))]).status_code == 201
+    res = client.post("/api/projects", headers=h, json={"name": p.name, "client_id": p.client_id, "from_project_id": p.id, "copy_stages": True, "copy_bom": True, "link_series": True})
+    assert res.status_code == 201, res.text
+    rels = client.get(f"/api/projects/{res.json()['id']}/releases", headers=h).json()
+    assert len(rels) == 1 and rels[0]["version"] == "V.0.01.001" and sorted(f["filename"] for f in rels[0]["files"]) == ["bom.xlsx", "g.zip"]
