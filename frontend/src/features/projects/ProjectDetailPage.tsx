@@ -303,7 +303,7 @@ export function ProjectDetailPage() {
             )}
             {statusError && <p className="text-xs text-danger mt-2">{statusError}</p>}
             <div className="flex justify-end gap-2 mt-3 -mr-2">
-              {(project.status === "discarded" || (project.series_id !== null && (project.round_total ?? 0) > 1)) && (
+              {project.status === "discarded" && (
                 <button
                   type="button"
                   onClick={handleDeleteRound}
