@@ -345,7 +345,7 @@ export function ProjectReleasePanel({
           {/* 파일 */}
           {expanded && cur && (
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-h-5 flex-wrap items-center gap-2">
                 <b className="text-sm">{catInfo.label}</b>
                 <span className="text-xs text-text-muted">· {cur.version}</span>
                 {cat === "bom" && (
@@ -358,23 +358,23 @@ export function ProjectReleasePanel({
                       if (xlsx) setSheetFile(xlsx);
                       else onOpenBom();
                     }}
-                    className="ml-auto rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-medium hover:border-primary"
+                    className="-my-1 ml-auto rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-medium hover:border-primary"
                   >
                     BOM 표 열기
                   </button>
                 )}
                 {cat === "gerber" && (
-                  <button type="button" onClick={onOpenGerberViewer} className="ml-auto rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-medium hover:border-primary">
+                  <button type="button" onClick={onOpenGerberViewer} className="-my-1 ml-auto rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-medium hover:border-primary">
                     Gerber Viewer
                   </button>
                 )}
               </div>
-              <div className="mt-2.5 grid gap-1.5">
+              <div className="mt-2 grid gap-2">
                 {catInfo.grouped ? (
                   (["bin", "src"] as const).map((g) => (
                     <div key={g}>
                       <p className="mb-1 mt-1 text-xs font-semibold text-text-muted">{g}</p>
-                      <div className="grid gap-1.5">
+                      <div className="grid gap-2">
                         {catFiles.filter((f) => f.group === g).map(fileRow)}
                         {catFiles.filter((f) => f.group === g).length === 0 && <p className="text-xs text-text-muted">파일 없음</p>}
                       </div>
