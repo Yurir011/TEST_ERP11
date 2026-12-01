@@ -282,14 +282,14 @@ export function ProjectReleasePanel({
       {rows !== null && (
         <div className={rows.length === 0 ? "flex flex-wrap items-center gap-3.5" : expanded ? "grid gap-4 md:min-h-[380px] md:grid-cols-[200px_180px_minmax(0,1fr)]" : "grid gap-4 md:min-h-[200px] md:grid-cols-[200px]"}>
           {/* 히스토리 (파일이 없으면 한 줄로 축소) */}
-          <div className={rows.length === 0 ? "flex min-w-0 flex-1 flex-wrap items-center gap-3.5" : `flex min-w-0 flex-col ${expanded ? "md:border-r md:border-border md:pr-4" : ""}`}>
+          <div className={rows.length === 0 ? "flex min-w-0 flex-1 flex-wrap items-center gap-3.5" : `flex min-w-0 flex-col md:border-r md:pr-4 ${expanded ? "md:border-border" : "md:border-transparent"}`}>
             <b className={rows.length === 0 ? "text-sm" : "mb-2 block text-sm"}>히스토리</b>
             {rows.length === 0 && <p className="min-w-40 flex-1 text-sm text-text-muted">등록된 파일이 없습니다. [파일 등록]으로 첫 버전을 만들어 주세요.</p>}
             {rows.map((r) => (
               <div key={r.id} className="mb-2">
                 <button
                   type="button"
-                  aria-pressed={expanded && cur?.id === r.id}
+                  aria-pressed={cur?.id === r.id}
                   aria-expanded={expanded && cur?.id === r.id}
                   title={expanded && cur?.id === r.id ? "눌러서 접기" : "눌러서 파일 보기"}
                   onClick={() => {
@@ -300,7 +300,7 @@ export function ProjectReleasePanel({
                       setExpanded(true);
                     }
                   }}
-                  className={`flex w-full items-center gap-2 rounded-xl border px-3 py-[9px] text-left text-[13px] ${expanded && cur?.id === r.id ? "border-primary bg-tile-blue font-bold" : "border-border bg-bg hover:border-primary"}`}
+                  className={`flex w-full items-center gap-2 rounded-xl border px-3 py-[9px] text-left text-[13px] ${cur?.id === r.id ? "border-primary bg-tile-blue font-bold" : "border-border bg-bg hover:border-primary"}`}
                 >
                   <span className="h-3 w-3 shrink-0 rounded-full border-2 border-text-muted" aria-hidden />
                   <b className="min-w-0 flex-1 truncate">{r.version}</b>
@@ -312,10 +312,10 @@ export function ProjectReleasePanel({
               <button type="button" title="버전 추가" aria-label="버전 추가" onClick={() => setFormOpen(true)} className={iconBtn}>
                 ➕
               </button>
-              <button type="button" title="선택한 버전 삭제" aria-label="선택한 버전 삭제" onClick={() => void removeRelease()} disabled={!cur || !expanded} className={iconBtn}>
+              <button type="button" title="선택한 버전 삭제" aria-label="선택한 버전 삭제" onClick={() => void removeRelease()} disabled={!cur} className={iconBtn}>
                 ➖
               </button>
-              <button type="button" title="선택한 버전 이름 고치기" aria-label="선택한 버전 이름 고치기" onClick={() => void editRelease()} disabled={!cur || !expanded} className={iconBtn}>
+              <button type="button" title="선택한 버전 이름 고치기" aria-label="선택한 버전 이름 고치기" onClick={() => void editRelease()} disabled={!cur} className={iconBtn}>
                 ✏️ <small>Edit</small>
               </button>
             </div>
