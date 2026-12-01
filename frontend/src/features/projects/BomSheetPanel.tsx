@@ -322,15 +322,15 @@ export function BomSheetPanel({ projectId, base, fileId, filename, onClose }: { 
                 <thead className="sticky top-0 z-10 bg-bg">
                   <tr>
                     {data.columns.map((c, i) => (
-                      <th key={i} className="whitespace-nowrap border-b border-border px-2.5 py-2 text-left font-semibold text-text-muted">
+                      <th key={i} className="whitespace-nowrap border-b border-r border-text-muted/25 px-2.5 py-2 text-left font-semibold text-text-muted">
                         {c}
                       </th>
                     ))}
-                    <th className="whitespace-nowrap border-b border-l border-border bg-tile-blue px-2.5 py-2 text-right font-semibold text-primary">필요 (×{unitsValid ? fmt(unitsNum) : "?"})</th>
-                    <th className="whitespace-nowrap border-b border-border bg-tile-blue px-2.5 py-2 text-right font-semibold text-primary">보유</th>
-                    <th className="whitespace-nowrap border-b border-border bg-tile-blue px-2.5 py-2 text-right font-semibold text-primary">잔여 / 부족</th>
-                    <th className="whitespace-nowrap border-b border-l border-border px-2.5 py-2 text-left font-semibold text-text-muted">자재 목록</th>
-                    <th className="whitespace-nowrap border-b border-border px-2.5 py-2 text-left font-semibold text-text-muted">처리</th>
+                    <th className="whitespace-nowrap border-b border-r border-text-muted/25 bg-tile-blue px-2.5 py-2 text-right font-semibold text-primary">필요 (×{unitsValid ? fmt(unitsNum) : "?"})</th>
+                    <th className="whitespace-nowrap border-b border-r border-text-muted/25 bg-tile-blue px-2.5 py-2 text-right font-semibold text-primary">보유</th>
+                    <th className="whitespace-nowrap border-b border-r border-text-muted/25 bg-tile-blue px-2.5 py-2 text-right font-semibold text-primary">잔여 / 부족</th>
+                    <th className="whitespace-nowrap border-b border-r border-text-muted/25 px-2.5 py-2 text-left font-semibold text-text-muted">자재 목록</th>
+                    <th className="whitespace-nowrap border-b border-r border-text-muted/25 px-2.5 py-2 text-left font-semibold text-text-muted">처리</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -339,19 +339,19 @@ export function BomSheetPanel({ projectId, base, fileId, filename, onClose }: { 
                     if (p && !visible(p)) return null;
                     const rowTone = !p ? "" : p.state === "short" ? "bg-tile-red/40" : p.state === "unmatched" || p.state === "choose" ? "bg-tile-orange/40" : p.state === "skip" ? "text-text-muted opacity-60" : "";
                     return (
-                      <tr key={ri} className={`border-b border-border last:border-0 ${rowTone}`}>
+                      <tr key={ri} className={`border-b border-border last:border-0 ${rowTone || "even:bg-primary/[0.06]"}`}>
                         {data.columns.map((_, ci) => (
-                          <td key={ci} className="whitespace-nowrap px-2.5 py-1.5">
+                          <td key={ci} className="whitespace-nowrap border-r border-text-muted/25 px-2.5 py-1.5">
                             {r[ci]}
                           </td>
                         ))}
-                        <td className="whitespace-nowrap border-l border-border px-2.5 py-1.5 text-right font-bold tabular-nums">{p && p.state !== "skip" && !noMaterials ? fmt(p.need) : "-"}</td>
-                        <td className="whitespace-nowrap px-2.5 py-1.5 text-right tabular-nums">{p?.stock == null || noMaterials ? "-" : fmt(p.stock)}</td>
-                        <td className={`whitespace-nowrap px-2.5 py-1.5 text-right font-bold tabular-nums ${p?.state === "short" ? "text-danger" : "text-success"}`}>
+                        <td className="whitespace-nowrap border-r border-text-muted/25 px-2.5 py-1.5 text-right font-bold tabular-nums">{p && p.state !== "skip" && !noMaterials ? fmt(p.need) : "-"}</td>
+                        <td className="whitespace-nowrap border-r border-text-muted/25 px-2.5 py-1.5 text-right tabular-nums">{p?.stock == null || noMaterials ? "-" : fmt(p.stock)}</td>
+                        <td className={`whitespace-nowrap border-r border-text-muted/25 px-2.5 py-1.5 text-right font-bold tabular-nums ${p?.state === "short" ? "text-danger" : "text-success"}`}>
                           {p && p.remain !== null && !noMaterials ? (p.state === "short" ? `− ${fmt(p.short)} 부족` : `+ ${fmt(p.remain)}`) : "-"}
                         </td>
-                        <td className="whitespace-nowrap border-l border-border px-2.5 py-1.5">{p ? linkCell(p) : "-"}</td>
-                        <td className="whitespace-nowrap px-2.5 py-1.5">{p && !noMaterials ? actionCell(p) : "-"}</td>
+                        <td className="whitespace-nowrap border-r border-text-muted/25 px-2.5 py-1.5">{p ? linkCell(p) : "-"}</td>
+                        <td className="whitespace-nowrap border-r border-text-muted/25 px-2.5 py-1.5">{p && !noMaterials ? actionCell(p) : "-"}</td>
                       </tr>
                     );
                   })}
