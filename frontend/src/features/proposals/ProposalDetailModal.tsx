@@ -291,7 +291,14 @@ export function ProposalDetailModal({
           <ApprovalNote {...historyInput} />
         </div>
 
-        <table className="mb-12 w-full border-collapse text-[13px] outline outline-1 -outline-offset-1 outline-[#b4b3b9]">
+        <table className="mb-12 w-full table-fixed border-collapse text-[13px] outline outline-1 -outline-offset-1 outline-[#b4b3b9]">
+          {/* 열 폭을 고정해서 긴 글·주소가 표를 옆으로 늘리지 않고 칸 안에서 줄바꿈된다 */}
+          <colgroup>
+            <col className="w-20" />
+            <col />
+            <col className="w-24" />
+            <col />
+          </colgroup>
           <tbody>
             <tr>
               <th scope="row" className={`${TH} !border-[#b4b3b9]`}>제목</th>
