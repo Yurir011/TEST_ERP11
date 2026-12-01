@@ -60,6 +60,7 @@ export function ProjectReleasePanel({
   const [rows, setRows] = useState<Release[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [curId, setCurId] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false); // 화면을 열면 히스토리만 보이고, 버전을 누르면 항목·파일이 펼쳐진다
   const [cat, setCat] = useState<ReleaseCategory>("bom");
   const [group, setGroup] = useState<"bin" | "src">("bin"); // Firmware·GUI 에 올릴 때 고른 묶음
   const [delMode, setDelMode] = useState(false); // ➖ 를 누르면 파일마다 체크박스가 생겨 한꺼번에 지운다
@@ -114,6 +115,7 @@ export function ProjectReleasePanel({
       const created = await apiPost<Release>(base, { version: v, release_date: date });
       await load();
       setCurId(created.id);
+      setExpanded(true);
       setVersion("");
       setFormOpen(false);
     } catch (err) {
@@ -130,6 +132,7 @@ export function ProjectReleasePanel({
       logDebug("ProjectRelease", `파일 버전 삭제 시도: id=${cur.id}`);
       await apiDelete(`${base}/${cur.id}`);
       setCurId(null);
+      setExpanded(false);
       await load();
     } catch (err) {
       fail("파일 버전 삭제 실패", err, "삭제하지 못했습니다.");
@@ -277,18 +280,27 @@ export function ProjectReleasePanel({
       {rows === null && !error && <p className="py-4 text-center text-sm text-text-muted">불러오는 중...</p>}
 
       {rows !== null && (
-        <div className={rows.length === 0 ? "flex flex-wrap items-center gap-3.5" : "grid gap-4 md:min-h-[380px] md:grid-cols-[200px_180px_minmax(0,1fr)]"}>
+        <div className={rows.length === 0 ? "flex flex-wrap items-center gap-3.5" : expanded ? "grid gap-4 md:min-h-[380px] md:grid-cols-[200px_180px_minmax(0,1fr)]" : "grid gap-4 md:grid-cols-[200px]"}>
           {/* 히스토리 (파일이 없으면 한 줄로 축소) */}
-          <div className={rows.length === 0 ? "flex min-w-0 flex-1 flex-wrap items-center gap-3.5" : "flex min-w-0 flex-col md:border-r md:border-border md:pr-4"}>
+          <div className={rows.length === 0 ? "flex min-w-0 flex-1 flex-wrap items-center gap-3.5" : `flex min-w-0 flex-col ${expanded ? "md:border-r md:border-border md:pr-4" : ""}`}>
             <b className={rows.length === 0 ? "text-sm" : "mb-2 block text-sm"}>히스토리</b>
             {rows.length === 0 && <p className="min-w-40 flex-1 text-sm text-text-muted">등록된 파일이 없습니다. [파일 등록]으로 첫 버전을 만들어 주세요.</p>}
             {rows.map((r) => (
               <div key={r.id}>
                 <button
                   type="button"
-                  aria-pressed={cur?.id === r.id}
-                  onClick={() => setCurId(r.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left ${cur?.id === r.id ? "border-primary bg-tile-blue" : "border-transparent hover:bg-bg"}`}
+                  aria-pressed={expanded && cur?.id === r.id}
+                  aria-expanded={expanded && cur?.id === r.id}
+                  title={expanded && cur?.id === r.id ? "눌러서 접기" : "눌러서 파일 보기"}
+                  onClick={() => {
+                    // 열려 있는 버전을 다시 누르면 접고, 다른 버전이나 접힌 상태에서 누르면 그 버전을 연다
+                    if (expanded && cur?.id === r.id) setExpanded(false);
+                    else {
+                      setCurId(r.id);
+                      setExpanded(true);
+                    }
+                  }}
+                  className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left ${expanded && cur?.id === r.id ? "border-primary bg-tile-blue" : "border-transparent hover:bg-bg"}`}
                 >
                   <span className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-text-muted" aria-hidden />
                   <span className="min-w-0">
@@ -302,17 +314,17 @@ export function ProjectReleasePanel({
               <button type="button" title="버전 추가" aria-label="버전 추가" onClick={() => setFormOpen(true)} className={iconBtn}>
                 ➕
               </button>
-              <button type="button" title="선택한 버전 삭제" aria-label="선택한 버전 삭제" onClick={() => void removeRelease()} disabled={!cur} className={iconBtn}>
+              <button type="button" title="선택한 버전 삭제" aria-label="선택한 버전 삭제" onClick={() => void removeRelease()} disabled={!cur || !expanded} className={iconBtn}>
                 ➖
               </button>
-              <button type="button" title="선택한 버전 이름 고치기" aria-label="선택한 버전 이름 고치기" onClick={() => void editRelease()} disabled={!cur} className={iconBtn}>
+              <button type="button" title="선택한 버전 이름 고치기" aria-label="선택한 버전 이름 고치기" onClick={() => void editRelease()} disabled={!cur || !expanded} className={iconBtn}>
                 ✏️ <small>Edit</small>
               </button>
             </div>
           </div>
 
           {/* 7개 항목 */}
-          {cur && (
+          {expanded && cur && (
             <div className="min-w-0 md:border-r md:border-border md:pr-4">
               <b className="mb-2 block truncate text-sm">{cur.version}</b>
               <div className="grid gap-2">
@@ -333,7 +345,7 @@ export function ProjectReleasePanel({
           )}
 
           {/* 파일 */}
-          {cur && (
+          {expanded && cur && (
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <b className="text-sm">{catInfo.label}</b>

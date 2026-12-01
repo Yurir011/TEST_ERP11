@@ -104,4 +104,8 @@ export interface AddressBookEntry extends MailContact {
   /** 직접 추가하거나 고친 연락처인가 (아니면 보낸 메일에서 자동으로 올라온 것) */
   manual: boolean;
   lastUsed: number;
+  /** 보낸메일함에서 이 주소로 보낸 메일 수 */
+  sentCount: number;
+  /** 추천: 내 주소록에 있고 보낸 적도 있는 주소(두 목록에 겹침), 또는 3번 이상 보낸 주소 */
+  recommended: boolean;
 }

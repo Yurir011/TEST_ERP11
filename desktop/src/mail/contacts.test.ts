@@ -155,6 +155,23 @@ describe("주소록 화면 (전체 목록·추가·수정·삭제)", () => {
     expect(book.find((e) => e.address === "nabi@x.com")).toMatchObject({ manual: false, memo: "" });
   });
 
+  it("내 주소록에도 있고 보낸 적도 있는 주소(겹침)와 3번 이상 보낸 주소를 추천으로 표시한다", () => {
+    store.insertMessages([
+      sentMsg(1, "겹침 <both@x.com>", 1_000),
+      sentMsg(2, "자주 <often@x.com>", 2_000),
+      sentMsg(3, "자주 <often@x.com>", 3_000),
+      sentMsg(4, "자주 <often@x.com>", 4_000),
+      sentMsg(5, "한번 <once@x.com>", 5_000),
+    ]);
+    expect(service.saveContact({ name: "겹침", address: "both@x.com", memo: "" }).ok).toBe(true);
+    expect(service.saveContact({ name: "안보냄", address: "never@x.com", memo: "" }).ok).toBe(true);
+    const by = (a: string) => service.addressBook("").find((e) => e.address === a);
+    expect(by("both@x.com")).toMatchObject({ sentCount: 1, recommended: true });
+    expect(by("often@x.com")).toMatchObject({ sentCount: 3, recommended: true });
+    expect(by("once@x.com")).toMatchObject({ sentCount: 1, recommended: false });
+    expect(by("never@x.com")).toMatchObject({ sentCount: 0, recommended: false });
+  });
+
   it("검색은 이름·주소·메모에 맞는 것을 찾는다", () => {
     service.saveContact({ name: "박영업", address: "park@a.com", memo: "한빛통신 담당" });
     service.saveContact({ name: "이대리", address: "lee@b.com", memo: "" });

@@ -18,6 +18,7 @@ import { ALL_MAIL_FOLDER, type MailAccountInfo, type AddressBookEntry, type Mail
 const INLINE_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 const MAX_INLINE_IMAGE_BYTES = 1_000_000;
 const PAGE_MAX = 200;
+const RECOMMEND_SENT_COUNT = 3; // 이만큼 이상 보낸 주소는 주소록에 없어도 추천
 
 /** 실행되면 위험한 파일 확장자 (열기 전에 한 번 더 묻는다) */
 const DANGEROUS_EXT = new Set([
@@ -139,11 +140,33 @@ export class MailService {
       const manual = old.manual || e.manual;
       // 직접 입력한 이름·메모가 있으면 그것을 우선하고, 없으면 자동으로 올라온 이름을 쓴다
       const name = old.manual && old.name ? old.name : e.manual && e.name ? e.name : old.name || e.name;
-      found.set(key, { name, address: old.manual ? old.address : e.manual ? e.address : old.address, memo: old.memo || e.memo, manual, lastUsed: Math.max(old.lastUsed, e.lastUsed) });
+      found.set(key, { name, address: old.manual ? old.address : e.manual ? e.address : old.address, memo: old.memo || e.memo, manual, lastUsed: Math.max(old.lastUsed, e.lastUsed), sentCount: 0, recommended: false });
     };
-    for (const r of this.deps.store.contactRows()) add({ name: r.name, address: r.address, memo: r.memo, manual: r.manual, lastUsed: r.lastUsed });
+    const inBook = new Set<string>(); // 직접 추가·수정한 내 주소록 주소
+    for (const r of this.deps.store.contactRows()) {
+      add({ name: r.name, address: r.address, memo: r.memo, manual: r.manual, lastUsed: r.lastUsed, sentCount: 0, recommended: false });
+      if (r.manual) inBook.add(r.address.toLowerCase());
+    }
+    const sentCounts = new Map<string, number>(); // 주소별 보낸 메일 수 (한 메일에 같은 주소가 여럿이어도 1번)
     const sent = findSentFolder(this.deps.store.folders());
-    if (sent) for (const row of this.deps.store.sentRecipientTexts(sent.path, 2000)) for (const a of extractAddresses(row.toText)) add({ name: a.name, address: a.address, memo: "", manual: false, lastUsed: row.date });
+    if (sent) {
+      for (const row of this.deps.store.sentRecipientTexts(sent.path, 2000)) {
+        const seen = new Set<string>();
+        for (const a of extractAddresses(row.toText)) {
+          add({ name: a.name, address: a.address, memo: "", manual: false, lastUsed: row.date, sentCount: 0, recommended: false });
+          const key = a.address.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            sentCounts.set(key, (sentCounts.get(key) ?? 0) + 1);
+          }
+        }
+      }
+    }
+    for (const [key, e] of found) {
+      const count = sentCounts.get(key) ?? 0;
+      e.sentCount = count;
+      e.recommended = (inBook.has(key) && count >= 1) || count >= RECOMMEND_SENT_COUNT;
+    }
     const label = (e: AddressBookEntry) => (e.name || e.address).toLowerCase();
     return [...found.values()]
       .filter((e) => !q || e.name.toLowerCase().includes(q) || e.address.toLowerCase().includes(q) || e.memo.toLowerCase().includes(q))
@@ -162,7 +185,7 @@ export class MailService {
       this.deps.store.hideContact(old, Date.now());
     }
     this.deps.store.saveContact({ address, name, memo }, Date.now());
-    return { ok: true, value: { name, address, memo, manual: true, lastUsed: Date.now() } };
+    return { ok: true, value: { name, address, memo, manual: true, lastUsed: Date.now(), sentCount: 0, recommended: false } };
   }
 
   /** 주소록에서 지운다 (다시 보내면 다시 나타난다) */

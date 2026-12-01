@@ -178,6 +178,10 @@ export interface AddressBookEntry extends MailContact {
   /** 직접 추가하거나 고친 연락처인가 (아니면 보낸 메일에서 자동으로 올라온 것) */
   manual: boolean;
   lastUsed: number;
+  /** 이 주소로 보낸 메일 수 (예전 앱 버전에는 없다) */
+  sentCount?: number;
+  /** 추천: 내 주소록에 있고 보낸 적도 있는 주소, 또는 여러 번 보낸 주소 (예전 앱 버전에는 없다) */
+  recommended?: boolean;
 }
 
 export interface ContactInput {

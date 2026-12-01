@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -38,10 +38,10 @@ describe("자재 목록: 회로부품은 BOM 엑셀 표와 같은 열", () => {
       </DialogContext.Provider>,
     );
     const resistor = (await screen.findByRole("heading", { name: "resistor" })).closest("section")!;
-    expect(within(resistor).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "품목 코드", "Value", "패키지", "Tolerance", "제조사", "개수"]);
-    const values = within(resistor).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[2].textContent);
+    expect(within(resistor).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "품목 코드", "파트명", "Value", "패키지", "Tolerance", "제조사", "개수"]); // 모든 분류 표가 같은 열을 쓴다
+    const values = within(resistor).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[3].textContent);
     expect(values).toEqual(["750Ω", "4.7KΩ", "10KΩ"]); // 값 크기순
     const ic = screen.getByRole("heading", { name: "IC" }).closest("section")!;
-    expect(within(ic).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "품목 코드", "파트명", "패키지", "제조사", "개수"]);
+    expect(within(ic).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["", "품목 코드", "파트명", "Value", "패키지", "Tolerance", "제조사", "개수"]);
   });
 });
