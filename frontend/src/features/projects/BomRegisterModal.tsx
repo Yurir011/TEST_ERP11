@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, apiGet, apiPost } from "../../lib/api";
 import { logDebug, logError } from "../../lib/logger";
 import { CircuitSpecFields, previewNameLevels } from "../materials/CircuitSpecFields";
@@ -39,6 +39,23 @@ export function BomRegisterModal({
       .catch((err) => logError("BomRegister", "이전 속성 불러오기 실패 (입력은 계속 가능)", err));
   }, []);
 
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // 창 안에서 포커스가 어디에도 없을 때(팝업이 막 뜬 직후 등) 엔터를 눌러도 [등록하고 BOM에 연결]이 눌리게 한다.
+  // 입력칸(폼이 알아서 제출)·버튼·목록 상자에서 누른 엔터는 원래 동작을 그대로 둔다.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Enter" || e.isComposing || e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      if (t && t !== document.body && t.closest("input,button,select,textarea,a,[role='option'],[role='listbox']")) return;
+      logDebug("BomRegister", "엔터 키로 등록 시도");
+      e.preventDefault();
+      formRef.current?.requestSubmit();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
@@ -71,6 +88,7 @@ export function BomRegisterModal({
   return (
     <div className="fixed inset-0 bg-black/40 flex items-end sm:items-center justify-center z-50 sm:px-4" onClick={onClose}>
       <form
+        ref={formRef}
         onSubmit={submit}
         role="dialog"
         aria-modal="true"

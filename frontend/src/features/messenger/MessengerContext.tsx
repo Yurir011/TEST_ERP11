@@ -138,8 +138,15 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
     function onFocus() {
       if (directoryWanted.current) void loadDirectory();
     }
+    // PC 를 켜 둔 채 날이 바뀌면 어제의 '출근' 표시가 남으므로, 보이는 동안 1분마다도 서버 값으로 맞춘다
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") onFocus();
+    }, 60_000);
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(timer);
+    };
   }, [loadDirectory]);
 
   const changeMyStatus = useCallback(
