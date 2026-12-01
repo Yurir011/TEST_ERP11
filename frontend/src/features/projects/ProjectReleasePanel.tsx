@@ -308,7 +308,7 @@ export function ProjectReleasePanel({
                 </button>
               </div>
             ))}
-            <div className={rows.length === 0 ? "flex flex-wrap gap-1.5" : "mt-[68px] flex flex-wrap gap-1.5"}>
+            <div className={rows.length === 0 ? "flex flex-wrap gap-1.5" : "mt-8 flex flex-wrap gap-1.5"}>
               <button type="button" title="버전 추가" aria-label="버전 추가" onClick={() => setFormOpen(true)} className={iconBtn}>
                 ➕
               </button>
