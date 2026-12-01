@@ -265,8 +265,8 @@ export function MaterialsPage() {
                 <table className="w-full text-sm min-w-[560px]">
                   <thead className="text-text-muted text-xs">
                     <tr className="border-b border-border">
-                      <th className="py-2.5 pl-4 pr-0 w-px" />
-                      <th className="py-2.5 px-5 font-medium whitespace-nowrap text-center">품목 코드</th>
+                      <th className="py-2.5 pl-4 pr-0 w-12 min-w-12" />
+                      <th className="py-2.5 px-3 font-medium whitespace-nowrap text-center w-36 min-w-36">품목 코드</th>
                       {specTable
                         ? specCols.map((c) => (
                             <th key={c} className="py-2.5 px-5 font-medium whitespace-nowrap text-center">
@@ -291,7 +291,7 @@ export function MaterialsPage() {
                       >
                         {/* 칸 전체(체크박스 둘레 포함)를 눌러도 체크된다 */}
                         <td
-                          className="py-3 px-5 w-px cursor-pointer"
+                          className="py-3 pl-4 pr-0 w-12 min-w-12 cursor-pointer"
                           onClick={(e) => {
                             e.stopPropagation();
                             toggleRow(m.id, !selected.has(m.id), e.shiftKey);
@@ -304,7 +304,7 @@ export function MaterialsPage() {
                             onChange={() => undefined}
                           />
                         </td>
-                        <td className="py-3 px-5 whitespace-nowrap text-center">
+                        <td className="py-3 px-3 whitespace-nowrap text-center w-36 min-w-36">
                           <CodeText code={m.code} />
                         </td>
                         {specTable ? (

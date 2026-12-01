@@ -26,7 +26,7 @@ const tolNum = (s: string | null | undefined) => {
 };
 
 /** 엑셀 줄(e)이 자재(s)와 같은 부품인가. 표준 칸끼리 비교한다.
- * Value 가 있는 부품(CAP·resistor·IND)은 값(단위 환산)·패키지(0603 = 1608)·유형·전압(높은 쪽은 괜찮음)·Tolerance(더 정밀한 쪽은 괜찮음)를 보고,
+ * Value 가 있는 부품(CAP·resistor·IND)은 값(단위 환산)·패키지(0603 = 1608)·유형·전압(같아야 함)·Tolerance(더 정밀한 쪽은 괜찮음)를 보고,
  * Value 가 없으면 파트명이 같은지 본다. 제조사는 달라도 같은 부품으로 본다 (제조사별 자재가 여럿이면 후보로 나온다). */
 export function specMatches(e: MaterialSpec, s: MaterialSpec): boolean {
   if (e.item && s.item && canonicalItem(e.item) !== canonicalItem(s.item)) return false;
@@ -43,7 +43,7 @@ export function specMatches(e: MaterialSpec, s: MaterialSpec): boolean {
     if (e.cap_type && s.cap_type && lc(e.cap_type) !== lc(s.cap_type)) return false;
     const ev = voltageNum(e.voltage);
     const sv = voltageNum(s.voltage);
-    if (ev !== null && sv !== null && sv < ev) return false; // 내압이 모자라면 안 된다
+    if (ev !== null && sv !== null && sv !== ev) return false; // 전압이 다르면 다른 자재다 (10V 와 16V 는 따로)
     return true;
   }
   return !!partsKnown && lc(e.part_name) === lc(s.part_name);

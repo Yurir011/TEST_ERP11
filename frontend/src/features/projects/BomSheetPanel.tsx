@@ -172,7 +172,7 @@ export function BomSheetPanel({ projectId, base, fileId, filename, onClose }: { 
         <select aria-label="자재 바꾸기" value={p.material.id} onChange={(e) => setPicks((x) => ({ ...x, [p.idx]: Number(e.target.value) }))} className={inputCls} title={p.auto ? "재고가 넉넉한 자재를 자동으로 골랐습니다" : undefined}>
           {p.candidates.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.code} {m.spec?.maker ?? ""} {m.spec?.tolerance ?? ""} (재고 {fmt(m.current_qty)})
+              {m.code} {m.spec?.voltage ?? ""} {m.spec?.maker ?? ""} {m.spec?.tolerance ?? ""} (재고 {fmt(m.current_qty)})
               {m.id === p.material!.id && p.auto ? " · 자동" : ""}
             </option>
           ))}
