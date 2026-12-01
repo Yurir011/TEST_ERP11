@@ -266,12 +266,12 @@ export function ProposalDetailModal({
   };
 
   const TH = "w-20 border border-border bg-bg px-3 py-3.5 text-center align-middle text-xs font-semibold text-text-muted";
-  const TD = "border border-border px-3 py-3.5 align-top";
+  const TD = "border border-border px-3 py-3.5 align-top [overflow-wrap:anywhere]";
   const hasDeal = !!(proposal.vendor_name || formatProposalAmount(proposal) || proposal.project_name);
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-      <div className="relative bg-surface rounded-2xl p-6 pb-10 w-full max-w-3xl max-h-[85vh] overflow-y-auto">
+      <div className="relative bg-surface rounded-2xl p-6 pb-10 w-full max-w-3xl max-h-[85vh] overflow-y-auto overflow-x-hidden">
         <button onClick={onClose} aria-label="닫기" className="absolute right-4 top-4 text-text-muted hover:text-text">
           <X size={20} />
         </button>
@@ -406,7 +406,7 @@ export function ProposalDetailModal({
                   1. 아래와 같이 {proposal.topic}
                   {objectParticle(proposal.topic)} 진행하고자 하오니 검토하여 승인해 주십시오.
                 </p>
-                <p className="mt-1 whitespace-pre-line text-text-muted">{proposal.content}</p>
+                <p className="mt-1 whitespace-pre-line break-words [overflow-wrap:anywhere] text-text-muted">{proposal.content}</p>
               </td>
             </tr>
             <tr>
