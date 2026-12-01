@@ -73,20 +73,41 @@ function FileButton({ exists, label, onClick }: { exists: boolean; label: string
   );
 }
 
-// 업체명 앞의 이니셜 아이콘: 업체마다 같은 색이 되도록 첫 글자로 색을 고른다
-const MONO_COLORS = [
-  "from-blue-500 to-blue-700",
-  "from-emerald-400 to-emerald-600",
-  "from-orange-400 to-orange-600",
-  "from-violet-400 to-violet-700",
-  "from-pink-400 to-pink-700",
-];
+// 업체명 앞의 이니셜 원: 첫 글자의 초성이 같으면 같은 색이다 (ㄱ, ㄴ, ㄷ… 순으로 색이 달라진다)
+const INITIAL_COLORS: Record<string, string> = {
+  ㄱ: "#2563eb", ㄴ: "#16a34a", ㄷ: "#7c3aed", ㄹ: "#ea7a0c", ㅁ: "#0d9488", ㅂ: "#db2777", ㅅ: "#dc2626",
+  ㅇ: "#0891b2", ㅈ: "#65a30d", ㅊ: "#c026d3", ㅋ: "#d97706", ㅌ: "#4f46e5", ㅍ: "#0f766e", ㅎ: "#9333ea",
+  "A-Z": "#475569", 기타: "#475569",
+};
+const DOUBLE_TO_SINGLE: Record<string, string> = { ㄲ: "ㄱ", ㄸ: "ㄷ", ㅃ: "ㅂ", ㅆ: "ㅅ", ㅉ: "ㅈ" };
+
+function coreName(name: string): string {
+  return name.replace(/^\s*(\(주\)|㈜|주식회사|\(유\)|유한회사)\s*/, "").trim();
+}
+
+/** 상호 첫 글자의 초성 (ㄱ~ㅎ), 영문은 "A-Z", 그 밖은 "기타". 쌍자음은 홑자음으로 센다. */
+function initialKey(name: string): string {
+  const ch = coreName(name).charAt(0);
+  const code = ch.charCodeAt(0) - 0xac00;
+  if (code >= 0 && code <= 11171) {
+    const c = CHOSEONG[Math.floor(code / 588)];
+    return DOUBLE_TO_SINGLE[c] ?? c;
+  }
+  if (/[A-Za-z]/.test(ch)) return "A-Z";
+  return "기타";
+}
+
+const initialColor = (key: string) => INITIAL_COLORS[key] ?? INITIAL_COLORS.기타;
 
 function Monogram({ name }: { name: string }) {
-  const core = name.replace(/^\s*(\(주\)|㈜|주식회사|\(유\)|유한회사)\s*/, "").trim();
-  const ch = core.charAt(0) || "?";
+  const ch = coreName(name).charAt(0) || "?";
+  const key = initialKey(name);
   return (
-    <span data-mono={ch.charCodeAt(0) % 6} className={`shrink-0 inline-grid h-[34px] w-[34px] place-items-center rounded-[10px] bg-gradient-to-br text-sm font-bold text-white ${MONO_COLORS[ch.charCodeAt(0) % MONO_COLORS.length]}`}>
+    <span
+      data-initial={key}
+      style={{ "--c": initialColor(key) } as React.CSSProperties}
+      className="shrink-0 inline-grid h-[34px] w-[34px] place-items-center rounded-full bg-[color-mix(in_srgb,var(--c)_16%,var(--color-surface))] text-sm font-bold text-[color-mix(in_srgb,var(--c)_72%,var(--color-text))]"
+    >
       {ch}
     </span>
   );
@@ -242,17 +263,21 @@ export function ClientsPage() {
             <tbody>
               {visibleGroups.map((group, groupIndex) => (
                 <Fragment key={group.label}>
-                  {/* 전체 보기에서는 구간 사이를 글자 없이 얇은 띠로만 구분한다. */}
-                  {currentTab === ALL_TAB && groupIndex > 0 && (
-                    <tr aria-hidden="true">
-                      <td colSpan={5} className="h-2.5 p-0 bg-text/[0.06]" />
-                    </tr>
-                  )}
                   {group.items.map((client, index) => {
                 const contact = primaryContact(client);
+                const key = initialKey(client.name);
+                const startsInitial = index === 0 || initialKey(group.items[index - 1].name) !== key;
                 return (
+                  <Fragment key={client.id}>
+                  {/* 첫 글자의 초성이 바뀔 때마다 ㄱ·ㄴ·ㄷ 머리글 띠를 넣는다 */}
+                  {startsInitial && (
+                    <tr aria-hidden="true">
+                      <td colSpan={5} className="border-b border-border bg-text/[0.04] px-4 py-1 text-[11px] font-bold tracking-widest" style={{ color: initialColor(key) }}>
+                        {key}
+                      </td>
+                    </tr>
+                  )}
                   <tr
-                    key={client.id}
                     onClick={() => navigate(`/clients/${client.id}`)}
                     className={`cursor-pointer border-b border-border last:border-0 hover:bg-primary/10 ${index % 2 === 1 ? "bg-text/[0.025]" : ""}`}
                   >
@@ -296,6 +321,7 @@ export function ClientsPage() {
                       </div>
                     </td>
                   </tr>
+                  </Fragment>
                 );
                   })}
                 </Fragment>
