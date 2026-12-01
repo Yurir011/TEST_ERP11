@@ -280,7 +280,7 @@ export function ProjectReleasePanel({
       {rows === null && !error && <p className="py-4 text-center text-sm text-text-muted">불러오는 중...</p>}
 
       {rows !== null && (
-        <div className={rows.length === 0 ? "flex flex-wrap items-center gap-3.5" : expanded ? "grid gap-4 md:min-h-[380px] md:grid-cols-[200px_180px_minmax(0,1fr)]" : "grid gap-4 md:grid-cols-[200px]"}>
+        <div className={rows.length === 0 ? "flex flex-wrap items-center gap-3.5" : expanded ? "grid gap-4 md:min-h-[380px] md:grid-cols-[200px_180px_minmax(0,1fr)]" : "grid gap-4 md:min-h-[200px] md:grid-cols-[200px]"}>
           {/* 히스토리 (파일이 없으면 한 줄로 축소) */}
           <div className={rows.length === 0 ? "flex min-w-0 flex-1 flex-wrap items-center gap-3.5" : `flex min-w-0 flex-col ${expanded ? "md:border-r md:border-border md:pr-4" : ""}`}>
             <b className={rows.length === 0 ? "text-sm" : "mb-2 block text-sm"}>히스토리</b>
