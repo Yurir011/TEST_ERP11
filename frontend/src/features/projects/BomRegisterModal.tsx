@@ -32,6 +32,7 @@ export function BomRegisterModal({
   const [history, setHistory] = useState<string[][]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dupCode, setDupCode] = useState<string | null>(null); // 같은 자재가 이미 있을 때 그 자재 코드 (바로 연결할 수 있게)
   const chip = CATEGORY_CHIPS.find((c) => c.key === chipKey) ?? CATEGORY_CHIPS[0];
   const specMode = chip.category === "ic"; // 회로부품은 BOM 엑셀 표와 같은 칸으로 적는다
 
@@ -71,6 +72,7 @@ export function BomRegisterModal({
     } else if (!clean) return setError("품명을 입력해 주세요.");
     setBusy(true);
     setError(null);
+    setDupCode(null);
     try {
       logDebug("BomRegister", `자재관리에 등록 시도: category=${chip.category}, kind=${chip.kind}, name=${clean}`);
       const saved = await apiPost<MaterialDetail>("/api/materials", {
@@ -85,7 +87,28 @@ export function BomRegisterModal({
       onRegistered(saved);
     } catch (err) {
       logError("BomRegister", "자재관리에 등록 실패", err);
-      setError(err instanceof ApiError ? err.message : "등록하지 못했습니다.");
+      if (err instanceof ApiError && err.status === 409) {
+        const code = /\(([^)]+)\)/.exec(err.message)?.[1] ?? null;
+        setDupCode(code);
+        setError(code ? `같은 이름·속성의 자재가 이미 있습니다 (${code}). 아래 버튼으로 그 자재에 바로 연결할 수 있습니다.` : err.message);
+      } else setError(err instanceof ApiError ? err.message : "등록하지 못했습니다.");
+      setBusy(false);
+    }
+  }
+
+  /** 이미 있는 같은 자재를 새로 만들지 않고 이 BOM 줄에 연결한다 */
+  async function linkExisting() {
+    if (!dupCode || busy) return;
+    setBusy(true);
+    try {
+      const list = await apiGet<MaterialDetail[]>("/api/materials");
+      const found = list.find((m) => m.code === dupCode);
+      if (!found) throw new Error(`자재 ${dupCode} 를 찾지 못했습니다.`);
+      logDebug("BomRegister", `기존 자재에 연결: code=${dupCode}, id=${found.id}`);
+      onRegistered(found);
+    } catch (err) {
+      logError("BomRegister", "기존 자재 연결 실패", err);
+      setError("기존 자재를 불러오지 못했습니다. 다시 시도해 주세요.");
       setBusy(false);
     }
   }
@@ -157,6 +180,11 @@ export function BomRegisterModal({
           <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-bg">
             취소
           </button>
+          {dupCode && (
+            <button type="button" onClick={() => void linkExisting()} disabled={busy} className="rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary hover:bg-tile-blue disabled:opacity-60">
+              기존 자재 {dupCode}에 연결
+            </button>
+          )}
           <button type="submit" disabled={busy} className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
             {busy ? "등록 중..." : "등록하고 BOM에 연결"}
           </button>

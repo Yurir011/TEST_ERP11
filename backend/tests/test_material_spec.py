@@ -120,3 +120,16 @@ def test_restructure_plan_and_apply(db, make_user):
     assert (c.item, c.name, c.maker) == ("CAP", "100nF", "MURATA")
     assert unknown.item is None and unknown.name == "뭔지 모름"  # 건드리지 않는다
     assert plan(old)[0]["status"] == "이미 표준 칸"  # 두 번 돌려도 안전
+
+
+def test_duplicate_check_uses_all_spec_fields_including_maker(client, make_user, auth_headers):
+    h = _login(make_user, auth_headers)
+    base = {"item": "resistor", "part_name": "1/4W", "value": "10k", "package": "1005", "tolerance": "1"}
+    first = client.post("/api/materials", headers=h, json={"category": "ic", "kind": "general", "spec": {**base, "maker": "YAGEO"}})
+    assert first.status_code == 201, first.text
+    # 파트명이 같아도 Value 가 다르면 다른 자재
+    assert client.post("/api/materials", headers=h, json={"category": "ic", "kind": "general", "spec": {**base, "value": "22k", "maker": "YAGEO"}}).status_code == 201
+    # 제조사만 달라도 따로 등록
+    assert client.post("/api/materials", headers=h, json={"category": "ic", "kind": "general", "spec": {**base, "maker": "SAMSUNG"}}).status_code == 201
+    # 모든 칸이 같으면 중복
+    assert client.post("/api/materials", headers=h, json={"category": "ic", "kind": "general", "spec": {**base, "maker": "yageo"}}).status_code == 409

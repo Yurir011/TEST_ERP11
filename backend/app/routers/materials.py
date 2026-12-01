@@ -197,8 +197,20 @@ def level_history(db: Session = Depends(get_db), current_user: User = Depends(re
 
 def _find_same(db: Session, payload: MaterialIn) -> Material | None:
     """같은 항목·종류·이름(앞뒤 공백·대소문자 무시)·속성 경로를 가진 기존 자재."""
-    q = db.query(Material).filter(Material.category == payload.category, func.lower(Material.name) == payload.name.lower(), Material.sub_levels == payload.sub_levels)
+    q = db.query(Material).filter(Material.category == payload.category)
+    if payload.spec is None:
+        q = q.filter(func.lower(Material.name) == payload.name.lower(), Material.sub_levels == payload.sub_levels)
     q = q.filter(Material.kind == payload.kind) if payload.kind else q.filter(Material.kind.is_(None))
+    if payload.spec is not None:
+        # 회로부품은 표준 칸(Item·파트명·유형·전압·Value·패키지·Tolerance·제조사)이 모두 같아야 같은 자재다 (제조사만 달라도 따로 등록)
+        def key(get) -> tuple:
+            return tuple((get(k) or "").strip().lower() for k in _SPEC_FIELDS)
+
+        want = key(lambda k: getattr(payload.spec, k))
+        for m in q.order_by(Material.id).all():
+            if key(lambda k: getattr(m, k, None)) == want:
+                return m
+        return None
     return q.order_by(Material.id).first()
 
 
