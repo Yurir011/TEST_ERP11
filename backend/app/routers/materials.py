@@ -215,11 +215,17 @@ def _find_same(db: Session, payload: MaterialIn) -> Material | None:
 
 
 @router.post("", response_model=MaterialDetailOut, status_code=status.HTTP_201_CREATED)
-def create_material(payload: MaterialIn, response: Response, db: Session = Depends(get_db), current_user: User = Depends(require_material_access)):
+def create_material(
+    payload: MaterialIn,
+    response: Response,
+    merge: str | None = Query(default=None),  # "ask": 같은 자재가 있으면 입고 개수가 있어도 합치지 않고 409 로 먼저 알린다 (화면이 확인을 받은 뒤 다시 보낸다)
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_material_access),
+):
     same = _find_same(db, payload)
     if same is not None:
         # 이름과 속성이 같은 자재를 또 만들지 않고, 적은 개수를 기존 자재의 추가 입고로 기록한다
-        if payload.initial_in is None:
+        if payload.initial_in is None or merge == "ask":
             logger.debug(f"[Materials] 등록 거절: 같은 자재 있음 id={same.id}, code={same.code}, name={payload.name}")
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"같은 이름·속성의 자재가 이미 있습니다 ({same.code}). 입고 개수를 적으면 기존 자재에 입고로 기록됩니다.")
         existing = _get_or_404(db, same.id, lock=True)

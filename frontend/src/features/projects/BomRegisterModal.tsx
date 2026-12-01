@@ -1,9 +1,12 @@
 import { X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, apiGet, apiPost } from "../../lib/api";
+import { useDialog } from "../../components/ui/dialog/useDialog";
+import { todayISO } from "../../lib/date";
 import { logDebug, logError } from "../../lib/logger";
 import { CircuitSpecFields, previewNameLevels } from "../materials/CircuitSpecFields";
 import { EMPTY_SPEC, canonicalItem, specFields, type MaterialSpec } from "../materials/circuitSpec";
+import { QtyInput, emptyQty, qtyIncomplete, qtyPayload, type QtyState } from "../materials/QtyInput";
 import { SubLevelEditor } from "../materials/SubLevelTree";
 import { CATEGORY_CHIPS, type MaterialDetail } from "../materials/types";
 import { useEscapeClose } from "../../lib/useEscapeClose";
@@ -31,6 +34,9 @@ export function BomRegisterModal({
   const [levels, setLevels] = useState<string[]>(["", "", ""]);
   const [history, setHistory] = useState<string[][]>([]);
   const [busy, setBusy] = useState(false);
+  const dialog = useDialog();
+  const [inDate, setInDate] = useState(todayISO());
+  const [inQty, setInQty] = useState<QtyState>(emptyQty());
   const [error, setError] = useState<string | null>(null);
   const [dupCode, setDupCode] = useState<string | null>(null); // 같은 자재가 이미 있을 때 그 자재 코드 (바로 연결할 수 있게)
   const chip = CATEGORY_CHIPS.find((c) => c.key === chipKey) ?? CATEGORY_CHIPS[0];
@@ -70,19 +76,40 @@ export function BomRegisterModal({
       if (!canonicalItem(spec.item)) return setError("Item 을 골라 주세요.");
       if (!previewNameLevels(spec).name) return setError(specFields(spec.item)[0] === "value" ? "Value(값)를 입력해 주세요." : "파트명을 입력해 주세요.");
     } else if (!clean) return setError("품명을 입력해 주세요.");
+    if (qtyIncomplete(inQty)) return setError("릴 구성의 개수와 릴 수를 모두 입력해 주세요.");
+    const qty = qtyPayload(inQty);
     setBusy(true);
     setError(null);
     setDupCode(null);
     try {
-      logDebug("BomRegister", `자재관리에 등록 시도: category=${chip.category}, kind=${chip.kind}, name=${clean}`);
-      const saved = await apiPost<MaterialDetail>("/api/materials", {
+      logDebug("BomRegister", `자재관리에 등록 시도: category=${chip.category}, kind=${chip.kind}, name=${clean}, 입고=${qty ? "있음" : "없음"}`);
+      const body = {
         category: chip.category,
         kind: chip.kind,
         name: specMode ? "" : clean,
         ...(specMode ? { spec } : {}),
         sub_levels: specMode ? [] : levels.map((v) => v.trim()).filter(Boolean),
         memo: null,
-      });
+        ...(qty ? { initial_in: { movement_date: inDate, ...qty } } : {}),
+      };
+      let saved: MaterialDetail;
+      try {
+        // 입고 개수가 있으면 같은 자재가 있을 때 몰래 합치지 않고 먼저 알려 달라고 한다 (merge=ask)
+        saved = await apiPost<MaterialDetail>(qty ? "/api/materials?merge=ask" : "/api/materials", body);
+      } catch (err) {
+        if (!(qty && err instanceof ApiError && err.status === 409)) throw err;
+        const code = /\(([^)]+)\)/.exec(err.message)?.[1] ?? "";
+        const ok = await dialog.confirm(`같은 자재가 이미 있습니다${code ? ` (${code})` : ""}.
+적은 개수를 기존 자재에 추가 입고하고 이 BOM 줄에 연결할까요?`, { okLabel: "추가 입고" });
+        if (!ok) {
+          setDupCode(code || null);
+          setError("등록하지 않았습니다.");
+          setBusy(false);
+          return;
+        }
+        logDebug("BomRegister", `기존 자재에 추가 입고 확인: code=${code}`);
+        saved = await apiPost<MaterialDetail>("/api/materials", body); // 확인했으므로 기존 자재에 입고로 기록된다
+      }
       logDebug("BomRegister", `자재관리에 등록 성공: id=${saved.id}, code=${saved.code}`);
       onRegistered(saved);
     } catch (err) {
@@ -174,6 +201,16 @@ export function BomRegisterModal({
           </div>
           </>
         )}
+
+        <div className="mb-4">
+          <p className="text-xs text-text-muted mb-2">
+            처음 입고 <span className="opacity-70">· 개수를 비워 두면 기록하지 않습니다</span>
+          </p>
+          <div className="flex flex-wrap items-start gap-2">
+            <input type="date" aria-label="입고 날짜" value={inDate} onChange={(e) => setInDate(e.target.value)} className="w-40 rounded-lg border border-border px-3 py-2 text-sm outline-none focus:border-primary bg-bg" />
+            <QtyInput label="입고" id="bom-reg-in-qty" value={inQty} onChange={setInQty} className="min-w-0 flex-1" />
+          </div>
+        </div>
 
         {error && <p className="text-sm text-danger mb-3">{error}</p>}
         <div className="flex justify-end gap-2">

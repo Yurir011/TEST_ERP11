@@ -185,7 +185,7 @@ export function BomSheetPanel({ projectId, base, fileId, filename, onClose }: { 
     logDebug("BomSheet", `엑셀 줄에 새 자재 연결: idx=${target.idx}, material_id=${m.id}, code=${m.code}`);
     await loadMaterials();
     setPicks((p) => ({ ...p, [target.idx]: m.id }));
-    dialog.notify(`자재관리에 등록하고 연결했습니다 (${m.code}). 재고는 0개라 입고 후 출고할 수 있습니다.`);
+    dialog.notify(`자재관리에 등록하고 연결했습니다 (${m.code}). ${m.current_qty > 0 ? `재고 ${fmt(m.current_qty)}개.` : "재고는 0개라 입고 후 출고할 수 있습니다."}`);
   }
 
   function linkCell(p: PlanRow) {
