@@ -215,7 +215,7 @@ export function ProjectReleasePanel({
 
   function fileRow(f: ReleaseFile) {
     return (
-      <div key={f.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-border bg-bg px-3 py-2 text-sm">
+      <div key={f.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-bg px-3 py-[9px] text-[13px]">
         {delMode ? (
           <input
             type="checkbox"
@@ -286,7 +286,7 @@ export function ProjectReleasePanel({
             <b className={rows.length === 0 ? "text-sm" : "mb-2 block text-sm"}>히스토리</b>
             {rows.length === 0 && <p className="min-w-40 flex-1 text-sm text-text-muted">등록된 파일이 없습니다. [파일 등록]으로 첫 버전을 만들어 주세요.</p>}
             {rows.map((r) => (
-              <div key={r.id}>
+              <div key={r.id} className="mb-2">
                 <button
                   type="button"
                   aria-pressed={expanded && cur?.id === r.id}
@@ -300,11 +300,11 @@ export function ProjectReleasePanel({
                       setExpanded(true);
                     }
                   }}
-                  className={`flex w-full items-center gap-2 rounded-lg border px-[9px] py-[5px] text-left leading-tight ${expanded && cur?.id === r.id ? "border-primary bg-tile-blue" : "border-transparent hover:bg-bg"}`}
+                  className={`flex w-full items-center gap-2 rounded-xl border px-3 py-[9px] text-left text-[13px] ${expanded && cur?.id === r.id ? "border-primary bg-tile-blue font-bold" : "border-border bg-bg hover:border-primary"}`}
                 >
-                  <span className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-text-muted" aria-hidden />
-                  <b className="min-w-0 flex-1 truncate text-[13px]">{r.version}</b>
-                  <span className="shrink-0 text-[11px] text-text-muted tabular-nums">{fmtDate(r.release_date)}</span>
+                  <span className="h-3 w-3 shrink-0 rounded-full border-2 border-text-muted" aria-hidden />
+                  <b className="min-w-0 flex-1 truncate">{r.version}</b>
+                  <span className="shrink-0 text-[11px] font-normal text-text-muted tabular-nums">{fmtDate(r.release_date)}</span>
                 </button>
               </div>
             ))}
@@ -332,7 +332,7 @@ export function ProjectReleasePanel({
                     type="button"
                     aria-pressed={cat === c.key}
                     onClick={() => setCat(c.key)}
-                    className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-sm ${cat === c.key ? "border-primary bg-tile-blue font-bold" : "border-border bg-bg hover:border-primary"}`}
+                    className={`flex items-center justify-between rounded-xl border px-3 py-[9px] text-left text-[13px] ${cat === c.key ? "border-primary bg-tile-blue font-bold" : "border-border bg-bg hover:border-primary"}`}
                   >
                     {c.label}
                     <span className="text-xs font-normal text-text-muted">{cur.files.filter((f) => f.category === c.key).length || ""}</span>
