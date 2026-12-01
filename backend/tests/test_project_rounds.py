@@ -120,7 +120,9 @@ def test_tab_add_on_last_year_project_still_makes_tabs_and_round_can_be_deleted(
     rounds = client.get(f"/api/projects/{new['id']}/rounds", headers=headers).json()
     assert [r["round_no"] for r in rounds] == [1, 2]
 
-    # 같은 묶음에 다른 회차가 남으면 폐기하지 않아도 그 회차만 삭제할 수 있다
+    # 회차는 독립이라 폐기한 회차만 삭제할 수 있고, 지워도 같은 묶음의 다른 회차는 그대로 남는다
+    assert client.delete(f"/api/projects/{new['id']}", headers=headers).status_code == 400
+    assert client.put(f"/api/projects/{new['id']}/status", json={"status": "discarded", "reason": "테스트"}, headers=headers).status_code == 200
     assert client.delete(f"/api/projects/{new['id']}", headers=headers).status_code == 204
     assert client.get(f"/api/projects/{new['id']}", headers=headers).status_code == 404
     # 남은 회차는 단독이 되었으므로 폐기 전에는 삭제할 수 없다

@@ -248,3 +248,16 @@ def test_next_round_copies_all_release_files(client, db, make_user, make_client,
     assert res.status_code == 201, res.text
     rels = client.get(f"/api/projects/{res.json()['id']}/releases", headers=h).json()
     assert len(rels) == 1 and rels[0]["version"] == "V.0.01.001" and sorted(f["filename"] for f in rels[0]["files"]) == ["bom.xlsx", "g.zip"]
+
+
+def test_delete_round_only_removes_that_round_and_requires_discard(client, db, make_user, make_client, auth_headers):
+    me = make_user(role=UserRole.employee)
+    h = auth_headers(me)
+    p = _project(db, make_client, me)
+    res = client.post("/api/projects", headers=h, json={"name": p.name, "client_id": p.client_id, "from_project_id": p.id, "link_series": True})
+    assert res.status_code == 201, res.text
+    r2 = res.json()["id"]
+    assert client.delete(f"/api/projects/{r2}", headers=h).status_code == 400  # 폐기하지 않은 회차는 삭제 불가
+    assert client.put(f"/api/projects/{r2}/status", headers=h, json={"status": "discarded", "reason": "테스트"}).status_code == 200
+    assert client.delete(f"/api/projects/{r2}", headers=h).status_code == 204
+    assert client.get(f"/api/projects/{p.id}", headers=h).status_code == 200  # 다른 회차는 그대로

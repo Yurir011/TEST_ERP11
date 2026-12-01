@@ -411,13 +411,8 @@ def delete_project(project_id: int, db: Session = Depends(get_db), current_user:
     project = db.query(Project).filter(Project.id == project_id).first()
     if project is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="프로젝트를 찾을 수 없습니다.")
-    # 폐기한 프로젝트, 또는 같은 묶음에 다른 회차가 남는 회차(탭)는 삭제할 수 있다. 단독 프로젝트는 먼저 폐기해야 한다.
-    other_rounds = (
-        db.query(Project).filter(Project.series_id == project.series_id, Project.id != project.id).count()
-        if project.series_id is not None
-        else 0
-    )
-    if project.status != ProjectStatus.discarded and other_rounds == 0:
+    # 폐기한 프로젝트(회차)만 삭제할 수 있다. 회차는 묶여 있을 뿐 서로 독립이라, 같은 묶음의 다른 회차는 그대로 남는다.
+    if project.status != ProjectStatus.discarded:
         logger.debug(f"[Projects] 삭제 거절(폐기 아님): id={project_id}, status={project.status}")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="폐기한 프로젝트만 삭제할 수 있습니다.")
     stored = [g.file_path for g in db.query(ProjectGerber).filter(ProjectGerber.project_id == project_id)]
