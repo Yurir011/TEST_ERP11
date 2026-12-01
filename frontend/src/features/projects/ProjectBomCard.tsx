@@ -292,6 +292,27 @@ export function ProjectBomCard({ projectId }: { projectId: number }) {
     setSelectedId(null);
   }
 
+  async function handleDeleteAll() {
+    const ids = (lines ?? []).map((l) => l.id);
+    if (ids.length === 0) return;
+    if (!(await dialog.confirm(`BOM ${ids.length}종을 전부 삭제할까요?
+이미 출고한 기록은 자재관리에 그대로 남습니다.`, { okLabel: "전체 삭제", danger: true }))) return;
+    try {
+      logDebug("ProjectBom", `BOM 전체 삭제 시도: project_id=${projectId}, lines=${ids.length}`);
+      for (const id of ids) await apiDelete(`/api/projects/${projectId}/bom/${id}`);
+      logDebug("ProjectBom", `BOM 전체 삭제 성공: ${ids.length}건`);
+      setChecked(new Set());
+      setDelMode(false);
+      setSelectedId(null);
+      await loadLines();
+      dialog.notify(`BOM ${ids.length}종을 모두 삭제했습니다.`);
+    } catch (err) {
+      logError("ProjectBom", "BOM 전체 삭제 실패", err);
+      dialog.notifyError(err instanceof ApiError ? err.message : "삭제하지 못했습니다.");
+      await loadLines();
+    }
+  }
+
   async function handleDeleteChecked() {
     const ids = [...checked];
     if (ids.length === 0) return;
@@ -625,6 +646,9 @@ export function ProjectBomCard({ projectId }: { projectId: number }) {
               )}
               <button type="button" aria-pressed={delMode} onClick={toggleDelMode} className={`rounded-lg border px-3 py-1.5 text-xs font-medium ${delMode ? "border-primary bg-tile-blue" : "border-border hover:bg-bg"}`}>
                 {delMode ? "선택 삭제 끝내기" : "선택 삭제"}
+              </button>
+              <button type="button" onClick={() => void handleDeleteAll()} className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-danger hover:border-danger">
+                전체 삭제
               </button>
             </div>
           )}

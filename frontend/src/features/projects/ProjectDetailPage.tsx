@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { MainLayout } from "../../components/layout/MainLayout";
 import { useDialog } from "../../components/ui/dialog/useDialog";
 import { useAuth } from "../../context/useAuth";
-import { isAdminRole } from "../../lib/auth";
 import { ApiError, apiDelete, apiGet, apiPost, apiPut, downloadFile } from "../../lib/api";
 import { logDebug, logError } from "../../lib/logger";
 import { DateNotesCard } from "./DateNotesCard";
@@ -304,7 +303,7 @@ export function ProjectDetailPage() {
             )}
             {statusError && <p className="text-xs text-danger mt-2">{statusError}</p>}
             <div className="flex justify-end gap-2 mt-3 -mr-2">
-              {(project.status === "discarded" || (project.series_id !== null && (project.round_total ?? 0) > 1)) && isAdminRole(user?.role) && (
+              {(project.status === "discarded" || (project.series_id !== null && (project.round_total ?? 0) > 1)) && (
                 <button
                   type="button"
                   onClick={handleDeleteRound}
