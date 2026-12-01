@@ -12,6 +12,13 @@ import { SPEC_COLUMNS, SPEC_ITEMS, SPEC_LABELS, canonicalItem, parseValue, specF
 import { NewMaterialButton } from "./NewMaterialButton";
 import { LIST_TABS, formatQtyPerReel, matchKeyword, matchTab, type ListTab, type Material } from "./types";
 
+/** 열 폭(px): 모든 분류 표가 같은 열에 같은 폭을 써서 줄이 맞는다 */
+const SPEC_COL_WIDTH: Record<SpecField, number> = { part_name: 260, cap_type: 90, voltage: 80, value: 120, package: 90, tolerance: 90, maker: 140 };
+function tableMinWidth(specCols: SpecField[] | null, depth: number): number {
+  const fixed = 48 + 144 + 120;
+  return fixed + (specCols ? specCols.reduce((sum, c) => sum + SPEC_COL_WIDTH[c], 0) : depth * 120 + 240);
+}
+
 /** 자재관리 목록 (시안 B-2): 품목 코드 · 품명 · 분류(속성) · 개수 네 칸만 보여 준다. 위 탭으로 걸러 보고, 코드·품명·속성으로 찾는다. 행을 누르면 상세(입출고 기록)로 간다.
  *  앞의 체크박스로 여러 자재를 골라 분류를 한꺼번에 바꾸거나(직원 누구나), 한꺼번에 삭제할 수 있다(대표만). Shift+클릭으로 범위 선택. */
 const collator = new Intl.Collator("ko", { numeric: true, sensitivity: "base" });
@@ -152,6 +159,12 @@ export function MaterialsPage() {
 
   const btn = "rounded-lg border border-border bg-surface px-3 py-1.5 hover:bg-bg";
 
+  // 열: 값이 하나라도 적힌 칸 + 그 Item 에 쓰는 칸. 모든 분류 표가 같은 열·같은 폭을 써서 표마다 줄이 맞는다.
+  // CAP·resistor 의 파트명은 선택 칸이라 적은 자재가 있을 때만 보인다 (아무 데도 없는 열은 보이지 않는다)
+  const unionSpecCols: SpecField[] = SPEC_COLUMNS.filter((c) =>
+    groups.some((g) => g.items.every((m) => m.spec) && g.items.some((m) => !!m.spec![c] || (specFields(m.spec!.item).includes(c) && !(c === "part_name" && ["CAP", "resistor"].includes(canonicalItem(m.spec!.item)))))),
+  );
+
   return (
     <MainLayout
       title="자재관리"
@@ -234,10 +247,7 @@ export function MaterialsPage() {
           const picked = ids.filter((id) => selected.has(id)).length;
           const total = g.items.reduce((sum, m) => sum + m.current_qty, 0);
           const specTable = g.items.every((m) => m.spec);
-          // 열: 그 Item 에 쓰는 칸 + 값이 하나라도 적힌 칸. CAP·resistor 의 파트명은 선택 칸이라 적은 자재가 있을 때만 보인다 (비어 있는 열은 보이지 않는다)
-          const specCols: SpecField[] = specTable
-            ? SPEC_COLUMNS.filter((c) => g.items.some((m) => !!m.spec![c] || (specFields(m.spec!.item).includes(c) && !(c === "part_name" && ["CAP", "resistor"].includes(canonicalItem(m.spec!.item))))))
-            : [];
+          const specCols: SpecField[] = specTable ? unionSpecCols : [];
           return (
             <section key={g.key || "(none)"} className="bg-surface border border-border rounded-2xl overflow-hidden">
               <header className="flex flex-wrap items-center gap-3 px-4 py-2.5 bg-bg border-b border-border">
@@ -262,7 +272,14 @@ export function MaterialsPage() {
                 </span>
               </header>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm min-w-[560px]">
+                <table className="w-full text-sm table-fixed" style={{ minWidth: tableMinWidth(specTable ? specCols : null, g.depth) }}>
+                  <colgroup>
+                    <col style={{ width: 48 }} />
+                    <col style={{ width: 144 }} />
+                    {specTable ? specCols.map((c) => <col key={c} style={{ width: SPEC_COL_WIDTH[c] }} />) : Array.from({ length: g.depth }, (_, d) => <col key={d} style={{ width: 120 }} />)}
+                    {!specTable && <col style={{ width: 240 }} />}
+                    <col style={{ width: 120 }} />
+                  </colgroup>
                   <thead className="text-text-muted text-xs">
                     <tr className="border-b border-border">
                       <th className="py-2.5 pl-4 pr-0 w-12 min-w-12" />
@@ -309,7 +326,7 @@ export function MaterialsPage() {
                         </td>
                         {specTable ? (
                           specCols.map((c) => {
-                            const main = c === (m.spec!.part_name ? "part_name" : "value"); // 품명이 되는 칸은 굵게
+                            const main = c === (m.spec!.value ? "value" : "part_name"); // Value 가 있으면 Value 를, 없으면 파트명을 굵게
                             return (
                               <td key={c} className={`py-3 px-5 text-center [overflow-wrap:anywhere] ${main ? "font-semibold text-text" : "text-text-muted"}`}>
                                 {m.spec![c] || <span className="opacity-60">-</span>}
