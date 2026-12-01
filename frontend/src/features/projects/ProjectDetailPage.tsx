@@ -156,7 +156,7 @@ export function ProjectDetailPage() {
         end_date: project.end_date,
         from_project_id: project.id,
         copy_stages: true,
-        copy_bom: false,
+        copy_bom: true, // 탭 추가도 BOM 자재 목록과 올려 둔 모든 파일(버전째)을 이어받는다
         link_series: true,
         copy_progress: true,
       });
