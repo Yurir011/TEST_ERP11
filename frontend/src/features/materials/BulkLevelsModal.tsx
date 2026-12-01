@@ -4,9 +4,11 @@ import { ApiError, apiGet, apiPost } from "../../lib/api";
 import { logDebug, logError } from "../../lib/logger";
 import { SubLevelEditor } from "./SubLevelTree";
 import { levelPath, type Material } from "./types";
+import { useEscapeClose } from "../../lib/useEscapeClose";
 
 /** 목록에서 체크한 자재들의 분류(속성 경로)를 한꺼번에 같은 값으로 바꾸는 창. 기존 분류는 덮어쓰이고, 개수·입출고 기록은 그대로다. */
 export function BulkLevelsModal({ targets, onClose, onSaved }: { targets: Material[]; onClose: () => void; onSaved: () => void }) {
+  useEscapeClose(onClose);
   const [levels, setLevels] = useState<string[]>([]);
   const [history, setHistory] = useState<string[][]>([]);
   const [saving, setSaving] = useState(false);

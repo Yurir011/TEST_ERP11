@@ -6,6 +6,7 @@ import { CircuitSpecFields, previewNameLevels } from "../materials/CircuitSpecFi
 import { EMPTY_SPEC, canonicalItem, specFields, type MaterialSpec } from "../materials/circuitSpec";
 import { SubLevelEditor } from "../materials/SubLevelTree";
 import { CATEGORY_CHIPS, type MaterialDetail } from "../materials/types";
+import { useEscapeClose } from "../../lib/useEscapeClose";
 
 /**
  * BOM 에 적은 자재가 재고 목록(자재관리)에 없을 때 새로 등록하는 창.
@@ -23,6 +24,7 @@ export function BomRegisterModal({
   onClose: () => void;
   onRegistered: (m: MaterialDetail) => void;
 }) {
+  useEscapeClose(onClose);
   const [chipKey, setChipKey] = useState("ic-general");
   const [name, setName] = useState(initialName);
   const [spec, setSpec] = useState<MaterialSpec>(initialSpec ?? EMPTY_SPEC);

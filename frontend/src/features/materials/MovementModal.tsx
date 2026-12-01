@@ -7,6 +7,7 @@ import { todayISO } from "../../lib/date";
 import { logDebug, logError } from "../../lib/logger";
 import { QtyInput, emptyQty, qtyIncomplete, qtyPayload, qtyTotal, type QtyState } from "./QtyInput";
 import { KIND_LABELS, OUT_REASONS, formatQty, formatReelQty, type MaterialDetail, type Movement, type MovementKind } from "./types";
+import { useEscapeClose } from "../../lib/useEscapeClose";
 
 /** 재입고로 더 정산할 수 있는 출고 건들: 출고 개수에서 이미 반납·사용으로 정산된 개수를 뺀 것이 남아 있는 건. */
 export function returnableOuts(movements: Movement[] | undefined): (Movement & { remaining: number })[] {
@@ -41,6 +42,7 @@ export function MovementModal({
   /** 수정 창에서 [이 기록 지우기] (대표만 넘긴다) */
   onRemove?: () => void;
 }) {
+  useEscapeClose(onClose);
   const dialog = useDialog();
   const isOut = kind === "out";
   const isReturn = kind === "return";

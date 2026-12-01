@@ -7,6 +7,7 @@ import { ApiError, apiDelete, apiGet, apiPost, apiPut } from "../../lib/api";
 import { todayISO } from "../../lib/date";
 import { logDebug, logError } from "../../lib/logger";
 import type { Delivery, DeliveryList, ProgressStage } from "./types";
+import { useEscapeClose } from "../../lib/useEscapeClose";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
@@ -46,6 +47,7 @@ export function DeliveryDialog({
   onClose: () => void;
   onChanged: () => void;
 }) {
+  useEscapeClose(onClose);
   const { confirm } = useDialog();
   const [data, setData] = useState<DeliveryList | null>(null);
   const [done, setDone] = useState(stage.progress_percent === 100);

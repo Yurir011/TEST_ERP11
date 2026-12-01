@@ -2,6 +2,7 @@ import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { AddressBookEntry, MailBridge } from "../../lib/desktop";
 import { logError } from "../../lib/logger";
+import { useEscapeClose } from "../../lib/useEscapeClose";
 
 export type RecipientField = "to" | "cc" | "bcc";
 
@@ -13,6 +14,7 @@ interface Props {
 
 /** 메일쓰기에서 주소록을 열어 여러 사람을 체크하고 받는 사람·참조·숨은참조 중 한 곳에 한꺼번에 넣는다 */
 export function ContactPicker({ bridge, onPick, onClose }: Props) {
+  useEscapeClose(onClose);
   const [query, setQuery] = useState("");
   const [entries, setEntries] = useState<AddressBookEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
