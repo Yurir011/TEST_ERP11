@@ -1,9 +1,9 @@
-import { FileText, Paperclip, Trash2 } from "lucide-react";
+import { Download, FileText, Paperclip, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { ApiError, openFile } from "../../lib/api";
+import { ApiError, downloadFile, openFile } from "../../lib/api";
 import { openAttachment } from "../../lib/openAttachment";
 import { getToken } from "../../lib/auth";
-import { logError } from "../../lib/logger";
+import { logDebug, logError } from "../../lib/logger";
 import { useDialog } from "../../components/ui/dialog/useDialog";
 import { splitLinks } from "./linkify";
 import { formatBytes, isImage, isInlineViewable, timeLabel } from "./messengerState";
@@ -28,7 +28,7 @@ export function MessageText({ text }: { text: string }) {
   );
 }
 
-/** 인증이 필요한 이미지를 받아 작은 그림으로 보여 주고, 누르면 새 창에서 원본을 연다. */
+/** 인증이 필요한 이미지를 받아 작은 그림으로 보여 주고, 누르면 새 창에서 원본을 연다. 아래 [받기]로 파일로 내려받는다. */
 function ImageAttachment({ a }: { a: Attachment }) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
@@ -60,15 +60,36 @@ function ImageAttachment({ a }: { a: Attachment }) {
 
   if (failed) return <div className="text-xs opacity-70 py-2">이미지를 불러오지 못했습니다 ({a.file_name})</div>;
   if (!src) return <div className="h-32 w-48 rounded-lg bg-black/10 animate-pulse" />;
+  async function download() {
+    logDebug("Messenger", `사진 내려받기: attachment_id=${a.id}, name=${a.file_name}`);
+    try {
+      await downloadFile(attachmentPath(a), a.file_name);
+    } catch (err) {
+      logError("Messenger", `사진 내려받기 실패: attachment_id=${a.id}`, err);
+      dialog.notifyError(err instanceof ApiError ? err.message : "파일을 받지 못했습니다.");
+    }
+  }
   return (
-    <button
-      type="button"
-      title={`${a.file_name} (${formatBytes(a.size)})`}
-      onClick={() => void openFile(attachmentPath(a)).catch((err) => dialog.notifyError(err instanceof ApiError ? err.message : "파일을 열지 못했습니다."))}
-      className="block"
-    >
-      <img src={src} alt={a.file_name} className="max-h-60 max-w-full rounded-lg object-contain" />
-    </button>
+    <div className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        title={`${a.file_name} (${formatBytes(a.size)})`}
+        onClick={() => void openFile(attachmentPath(a)).catch((err) => dialog.notifyError(err instanceof ApiError ? err.message : "파일을 열지 못했습니다."))}
+        className="block"
+      >
+        <img src={src} alt={a.file_name} className="max-h-60 max-w-full rounded-lg object-contain" />
+      </button>
+      <button
+        type="button"
+        onClick={() => void download()}
+        aria-label={`${a.file_name} 받기`}
+        title={`${a.file_name} (${formatBytes(a.size)}) 받기`}
+        className="flex items-center gap-1 rounded-md bg-black/10 px-2 py-0.5 text-[11px] hover:bg-black/15"
+      >
+        <Download size={12} />
+        받기 · {formatBytes(a.size)}
+      </button>
+    </div>
   );
 }
 
