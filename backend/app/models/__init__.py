@@ -14,6 +14,7 @@ from app.models.leave import LeaveAdjustment, LeaveRequest
 from app.models.messenger import Conversation, ConversationMember, Message, MessageAttachment
 from app.models.notice import Notice
 from app.models.notification import Notification
+from app.models.partner import PartnerAccount, ProjectPartnerShare
 from app.models.payment import Payment
 from app.models.device_token import DeviceToken
 from app.models.payment_account import PaymentAccount, PaymentAccountDelegate
@@ -39,6 +40,8 @@ from app.models.user import User
 
 __all__ = [
     "User",
+    "PartnerAccount",
+    "ProjectPartnerShare",
     "Notice",
     "Notification",
     "Attendance",

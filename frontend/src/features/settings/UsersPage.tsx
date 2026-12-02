@@ -1,4 +1,4 @@
-import { History, KeyRound, Monitor, Pencil, Plus, Search, UserX, UserCheck } from "lucide-react";
+import { Handshake, History, KeyRound, Monitor, Pencil, Plus, Search, UserX, UserCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { MainLayout } from "../../components/layout/MainLayout";
@@ -138,6 +138,13 @@ export function UsersPage() {
               변경 이력
             </Link>
           )}
+          <Link
+            to="/settings/partners"
+            className="flex items-center gap-1.5 text-xs border border-border rounded-lg px-3 py-2 hover:bg-surface"
+          >
+            <Handshake size={14} />
+            협력업체 계정
+          </Link>
           <Link
             to="/settings/users/new"
             className="flex items-center gap-1.5 bg-primary hover:bg-primary-hover text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"

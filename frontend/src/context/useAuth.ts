@@ -1,11 +1,14 @@
 import { createContext, useContext } from "react";
-import type { CurrentUser } from "../lib/auth";
+import type { CurrentUser, PartnerMe } from "../lib/auth";
 
 // 로그인 상태 컨텍스트와 훅. Provider(AuthContext.tsx)와 파일을 나눠, 컴포넌트 파일이 컴포넌트만 내보내게 한다(빠른 새로고침).
 
 export interface AuthContextValue {
   user: CurrentUser | null;
+  /** 협력업체 계정으로 로그인했을 때만 값이 있다 (이때 user 는 null) */
+  partner?: PartnerMe | null;
   isLoading: boolean;
+  /** '@' 가 있으면 직원 이메일, 없으면 협력업체 아이디로 로그인한다. */
   login: (email: string, password: string) => Promise<void>;
   /** 이미 발급된 토큰(카드 로그인)으로 로그인 상태를 만든다. 토큰이 올바르지 않으면 오류를 던지고 저장하지 않는다. */
   loginWithToken: (token: string) => Promise<void>;

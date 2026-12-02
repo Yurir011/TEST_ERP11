@@ -9,6 +9,8 @@ import { logDebug, logError } from "../../lib/logger";
 import { DateNotesCard } from "./DateNotesCard";
 import { ProgressSectionCard } from "./ProgressSectionCard";
 import { ProjectBomCard } from "./ProjectBomCard";
+import { ProjectShareBar } from "./ProjectShareBar";
+import { useProjectShare } from "./partnerShare";
 import { ProjectRoundTabs, roundName } from "./ProjectRoundTabs";
 import { ProjectPurchaseList } from "./ProjectPurchaseList";
 import { ScheduleProgressCard } from "./ScheduleProgressCard";
@@ -46,6 +48,7 @@ export function ProjectDetailPage() {
   const [statusError, setStatusError] = useState<string | null>(null);
   const { user } = useAuth();
   const [isDeletingRound, setIsDeletingRound] = useState(false);
+  const share = useProjectShare(Number(id)); // 협력업체 공유: [공유]를 누르면 파일 관리에 체크박스가 생긴다
 
   function loadProject() {
     apiGet<Project>(`/api/projects/${id}`)
@@ -265,6 +268,7 @@ export function ProjectDetailPage() {
                 {project.status === "discarded" && (
                   <p className="text-sm text-text-muted mt-2">폐기 사유: {project.discard_reason || "입력된 사유 없음"}</p>
                 )}
+                <ProjectShareBar share={share} />
               </div>
               <div className="flex gap-1.5 shrink-0">
                 {STATUS_OPTIONS.map((s) => (
@@ -329,7 +333,7 @@ export function ProjectDetailPage() {
 
           <ProjectRoundTabs project={project} onRenamed={(u) => setProject((cur) => (cur && cur.id === u.id ? { ...cur, round_label: u.round_label } : cur))} />
 
-          <ProjectBomCard key={project.id} projectId={project.id} />
+          <ProjectBomCard key={project.id} projectId={project.id} share={share.control} />
 
           <ScheduleProgressCard key={project.id} project={project} stages={stages} onUpdated={setProject} />
 

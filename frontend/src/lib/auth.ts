@@ -10,6 +10,33 @@ export function setToken(token: string) {
 
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(ACCOUNT_TYPE_KEY);
+}
+
+// 로그인한 계정 종류: 직원(기본) 또는 협력업체. 새로고침 때 어떤 "내 정보" API 로 확인할지 고르는 데 쓴다.
+const ACCOUNT_TYPE_KEY = "erp_account_type";
+
+export function isPartnerSession(): boolean {
+  return localStorage.getItem(ACCOUNT_TYPE_KEY) === "partner";
+}
+
+export function markPartnerSession() {
+  localStorage.setItem(ACCOUNT_TYPE_KEY, "partner");
+}
+
+/** 직원 이메일에는 '@' 가 있고, 협력업체 아이디에는 없다 (서버도 '@' 를 아이디로 받지 않는다). */
+export function isPartnerLoginId(id: string): boolean {
+  return !id.includes("@");
+}
+
+/** 협력업체(외부) 계정 정보 (/api/partner/me) */
+export interface PartnerMe {
+  id: number;
+  company_name: string;
+  contact_name: string | null;
+  login_id: string;
+  access_start: string;
+  access_end: string;
 }
 
 export type UserRole = "admin" | "employee" | "site_admin";

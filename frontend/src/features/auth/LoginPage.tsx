@@ -4,6 +4,7 @@ import { Logo } from "../../components/ui/Logo";
 import { PasswordInput } from "../../components/ui/PasswordInput";
 import { useAuth } from "../../context/useAuth";
 import { ApiError } from "../../lib/api";
+import { isPartnerLoginId } from "../../lib/auth";
 import { logDebug, logError } from "../../lib/logger";
 import { shouldUseMobile } from "../mobile/mobileMode";
 import { DesktopDownloadLink } from "../desktop/DesktopDownloadLink";
@@ -72,8 +73,10 @@ export function LoginPage() {
       goHome();
     } catch (err) {
       logError("LoginPage", "로그인 실패", err);
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        setError("이메일 또는 비밀번호가 올바르지 않습니다.");
+      if (err instanceof ApiError && err.status === 403 && isPartnerLoginId(email.trim())) {
+        setError(err.message); // 협력업체: 사용 기간이 아니거나 중지된 계정
+      } else if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        setError(isPartnerLoginId(email.trim()) ? "아이디 또는 비밀번호가 올바르지 않습니다." : "이메일 또는 비밀번호가 올바르지 않습니다.");
       } else if (err instanceof ApiError && err.status === 429) {
         setError(err.message); // 로그인 실패가 반복되어 잠시 막힘: 서버가 남은 시간을 안내하는 문구를 보낸다
       } else {
@@ -95,11 +98,11 @@ export function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs text-text-muted mb-1.5" htmlFor="email">
-              이메일
+              이메일 (협력업체는 아이디)
             </label>
             <input
               id="email"
-              type="email"
+              type="text"
               required
               autoFocus={!savedId}
               autoComplete="username"

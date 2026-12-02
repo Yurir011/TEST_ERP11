@@ -44,6 +44,7 @@ def _out(r: ProjectRelease) -> ReleaseOut:
         version=r.version,
         release_date=r.release_date,
         files=[ReleaseFileOut(id=f.id, category=f.category, group=f.group, filename=f.filename, file_size=f.file_size, created_at=f.created_at) for f in r.files],
+        partner_categories=list(r.partner_categories or []),
     )
 
 

@@ -1,3 +1,4 @@
+import { Share2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDialog } from "../../components/ui/dialog/useDialog";
 import { DateField } from "../../components/ui/DateField";
@@ -6,6 +7,7 @@ import { todayISO } from "../../lib/date";
 import { logDebug, logError } from "../../lib/logger";
 import { formatBytes } from "../gerber/types";
 import { BomSheetPanel } from "./BomSheetPanel";
+import type { ShareControl } from "./partnerShare";
 
 export type ReleaseCategory = "bom" | "gerber" | "pnp" | "kicad" | "step" | "firmware" | "gui";
 export const RELEASE_CATEGORIES: { key: ReleaseCategory; label: string; grouped: boolean }[] = [
@@ -48,12 +50,15 @@ export function ProjectReleasePanel({
   setFormOpen,
   onOpenBom,
   onOpenGerberViewer,
+  share,
 }: {
   projectId: number;
   formOpen: boolean;
   setFormOpen: (open: boolean) => void;
   onOpenBom: () => void;
   onOpenGerberViewer: () => void;
+  /** 협력업체 공유: mode 일 때만 항목에 체크박스, 평소엔 공유한 항목에 초록 아이콘 */
+  share?: ShareControl;
 }) {
   const dialog = useDialog();
   const base = `/api/projects/${projectId}/releases`;
@@ -92,6 +97,12 @@ export function ProjectReleasePanel({
   useEffect(() => {
     setChecked(new Set());
   }, [curId, cat, delMode]);
+
+  // [공유]를 누르면 체크할 수 있게 항목 칸을 펼친다
+  const shareMode = share?.mode ?? false;
+  useEffect(() => {
+    if (shareMode) setExpanded(true);
+  }, [shareMode]);
 
   const cur = rows?.find((r) => r.id === curId) ?? rows?.[0] ?? null;
   const catInfo = RELEASE_CATEGORIES.find((c) => c.key === cat)!;
@@ -246,7 +257,7 @@ export function ProjectReleasePanel({
   }
 
   return (
-    <div className="border-t border-border px-4 py-4" aria-label="프로젝트 파일 관리">
+    <div className={`border-t border-border px-4 py-4 ${shareMode ? "bg-tile-blue/40 ring-2 ring-inset ring-primary/40" : ""}`} aria-label="프로젝트 파일 관리">
       {formOpen && (
         <form
           className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-border p-3"
@@ -324,20 +335,40 @@ export function ProjectReleasePanel({
           {/* 7개 항목 */}
           {expanded && cur && (
             <div className="min-w-0 md:border-r md:border-border md:pr-4">
-              <b className="mb-2 block truncate text-sm">{cur.version}</b>
+              <div className="mb-2 flex items-center gap-2">
+                <b className="min-w-0 truncate text-sm">{cur.version}</b>
+                {shareMode && <span className="ml-auto shrink-0 text-xs text-primary">공유할 항목 체크</span>}
+              </div>
               <div className="grid gap-2">
-                {RELEASE_CATEGORIES.map((c) => (
-                  <button
-                    key={c.key}
-                    type="button"
-                    aria-pressed={cat === c.key}
-                    onClick={() => setCat(c.key)}
-                    className={`flex items-center justify-between rounded-xl border px-3 py-[9px] text-left text-[13px] ${cat === c.key ? "border-primary bg-tile-blue font-bold" : "border-border bg-bg hover:border-primary"}`}
-                  >
-                    {c.label}
-                    <span className="text-xs font-normal text-text-muted">{cur.files.filter((f) => f.category === c.key).length || ""}</span>
-                  </button>
-                ))}
+                {RELEASE_CATEGORIES.map((c) => {
+                  const shared = share?.isShared(cur.id, c.key) ?? false;
+                  return (
+                    <div
+                      key={c.key}
+                      className={`flex items-center gap-2 rounded-xl border text-[13px] ${cat === c.key ? "border-primary bg-tile-blue font-bold" : "border-border bg-bg hover:border-primary"} ${shareMode ? "pl-3" : ""}`}
+                    >
+                      {shareMode && (
+                        <input
+                          type="checkbox"
+                          checked={shared}
+                          onChange={() => share?.toggle(cur.id, c.key)}
+                          aria-label={`${cur.version} ${c.label} 공유`}
+                          className="h-4 w-4 shrink-0 accent-primary"
+                        />
+                      )}
+                      <button
+                        type="button"
+                        aria-pressed={cat === c.key}
+                        onClick={() => setCat(c.key)}
+                        className={`flex min-w-0 flex-1 items-center gap-2 py-[9px] pr-3 text-left ${shareMode ? "" : "pl-3"}`}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{c.label}</span>
+                        {!shareMode && shared && share?.active && <Share2 size={13} className="shrink-0 text-success" aria-label="협력업체에 공유 중" />}
+                        <span className="text-xs font-normal text-text-muted">{cur.files.filter((f) => f.category === c.key).length || ""}</span>
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

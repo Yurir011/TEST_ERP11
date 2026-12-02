@@ -1,4 +1,5 @@
 import { AlertCircle, PackageMinus, Plus } from "lucide-react";
+import type { ShareControl } from "./partnerShare";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDialog } from "../../components/ui/dialog/useDialog";
 import { SOFT_BADGE } from "../../components/ui/softBadge";
@@ -35,7 +36,7 @@ const fmt = (n: number) => n.toLocaleString("ko-KR");
  * 자재별 필요 개수(1개당 × 제품 수)·재고가 요약표로 보인다. 확인한 뒤 [출고 진행]을 누르면 자재관리에 "생산 불출" 출고 기록(메모에 제품 개수)이 남고 재고가 줄어든다.
  * 재고가 모자란 자재는 경고와 함께 이번 출고에서 빠지고(부분 출고는 없다) "보류"로 남는다. 재고를 채운 뒤 패널 아래 [보류분 출고]로 따로 출고한다.
  */
-export function ProjectBomCard({ projectId }: { projectId: number }) {
+export function ProjectBomCard({ projectId, share }: { projectId: number; share?: ShareControl }) {
   const dialog = useDialog();
   const [addOpen, setAddOpen] = useState(false); // BOM 이 비어 있을 때만 쓴다: [+ 자재 추가]를 눌러야 추가 칸이 보인다
   const [open, setOpen] = useState(false); // 평소에는 접어 두고 버튼만 보인다 (열어 둔 상태는 기억하지 않는다)
@@ -450,6 +451,7 @@ export function ProjectBomCard({ projectId }: { projectId: number }) {
         setFormOpen={setFileFormOpen}
         onOpenBom={() => setOpen(true)}
         onOpenGerberViewer={openGerberViewer}
+        share={share}
       />
 
       {releaseOpen && lines !== null && (

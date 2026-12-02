@@ -70,6 +70,9 @@ const UsersPage = lazyPage(() => import("./features/settings/UsersPage"), "Users
 const DevicesPage = lazyPage(() => import("./features/settings/DevicesPage"), "DevicesPage");
 const AuditLogsPage = lazyPage(() => import("./features/settings/AuditLogsPage"), "AuditLogsPage");
 const UserFormPage = lazyPage(() => import("./features/settings/UserFormPage"), "UserFormPage");
+const PartnerAccountsPage = lazyPage(() => import("./features/settings/PartnerAccountsPage"), "PartnerAccountsPage");
+const PartnerProjectsPage = lazyPage(() => import("./features/partner/PartnerProjectsPage"), "PartnerProjectsPage");
+const PartnerProjectPage = lazyPage(() => import("./features/partner/PartnerProjectPage"), "PartnerProjectPage");
 const MessengerPage = lazyPage(() => import("./features/messenger/MessengerPage"), "MessengerPage");
 const MailPage = lazyPage(() => import("./features/mail/MailPage"), "MailPage");
 const CalendarPage = lazyPage(() => import("./features/schedule/CalendarPage"), "CalendarPage");
@@ -413,6 +416,14 @@ const desktopRoutes = (
         }
       />
       <Route
+        path="/settings/partners"
+        element={
+          <ProtectedRoute requireAdmin siteAdminAllowed>
+            <PartnerAccountsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/settings/audit-logs"
         element={
           // 대표 전용 (사이트 관리자는 볼 수 없다: 서버 API 도 대표만 허용)
@@ -451,12 +462,24 @@ const desktopRoutes = (
 );
 
 function App() {
-  const { user } = useAuth();
+  const { user, partner } = useAuth();
   usePrefetchPages(user !== null);
   useOpenConversationFromDesktop(); // 앱에서 메시지 알림을 누르면 그 대화방으로
   useFileDrop(); // 파일 첨부 칸 위에 파일을 끌어다 놓으면 첨부
   useUiThemeSync(); // 직원이 고른 화면 색 테마(계정에 저장)를 PC·모바일 모두에 적용
   useMobilePush(); // 앱(아이폰)에서만: 로그인하면 푸시 토큰 등록, 알림을 탭하면 해당 화면으로 이동
+  if (partner) {
+    // 협력업체 계정: 공유받은 프로젝트 화면만 있다 (직원 메뉴·사이드바 없음)
+    return (
+      <Suspense fallback={pageFallback}>
+        <Routes>
+          <Route path="/partner" element={<PartnerProjectsPage />} />
+          <Route path="/partner/projects/:id" element={<PartnerProjectPage />} />
+          <Route path="*" element={<Navigate to="/partner" replace />} />
+        </Routes>
+      </Suspense>
+    );
+  }
   return (
     <Suspense fallback={pageFallback}>
     <ScheduleReminderPopup />

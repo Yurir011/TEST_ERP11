@@ -1,6 +1,7 @@
 from datetime import date, datetime
 
 from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -24,6 +25,8 @@ class ProjectRelease(Base):
     release_date: Mapped[date] = mapped_column(Date)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # 협력업체에 공유한 항목(RELEASE_CATEGORIES 중 일부). 비어 있으면 이 버전은 업체에 보이지 않는다.
+    partner_categories: Mapped[list[str]] = mapped_column(ARRAY(String(20)), default=list, server_default="{}")
 
     files: Mapped[list["ProjectReleaseFile"]] = relationship(back_populates="release", cascade="all, delete-orphan", order_by="ProjectReleaseFile.id")
 

@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from app.logging_config import get_logger
 from app.models.audit_log import AuditLog
 from app.models.client import Client
+from app.models.partner import PartnerAccount, ProjectPartnerShare
 from app.models.payment import Payment
 from app.models.project_document import ProjectDocument
 from app.models.proposal import Proposal
@@ -60,6 +61,14 @@ def set_current_user(user: User) -> None:
     if actor is not None:
         actor.user_id = user.id
         actor.user_name = user.name
+
+
+def set_current_partner(company_name: str, contact_name: str | None, login_id: str) -> None:
+    """협력업체 API 에서 호출: 직원이 아니므로 user_id 없이 이름에 업체·아이디를 남긴다."""
+    actor = _actor.get()
+    if actor is not None:
+        actor.user_id = None
+        actor.user_name = f"[협력업체] {company_name} {contact_name or ''} ({login_id})".replace("  ", " ")[:100]
 
 
 def _current_actor() -> AuditActor:
@@ -110,6 +119,13 @@ TARGETS: dict[type, AuditTarget] = {
         name_attr="client_name",
     ),
     Proposal: AuditTarget("proposal", "품의서", ("status", "delete_requested", "reject_reason"), name_attr="title"),
+    PartnerAccount: AuditTarget(
+        "partner_account", "협력업체 계정",
+        ("company_name", "contact_name", "login_id", "access_start", "access_end", "is_active", "hashed_password"),
+        masked=("hashed_password",),
+        name_attr="login_id",
+    ),
+    ProjectPartnerShare: AuditTarget("project_partner_share", "협력업체 공유", ("company_name",), name_attr="company_name"),
 }
 
 FIELD_LABELS = {

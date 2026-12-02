@@ -35,3 +35,4 @@ class ReleaseOut(BaseModel):
     version: str
     release_date: date
     files: list[ReleaseFileOut]
+    partner_categories: list[str] = []  # 협력업체에 공유한 항목

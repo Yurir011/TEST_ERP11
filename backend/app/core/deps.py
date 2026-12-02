@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -8,6 +10,7 @@ from app.database import get_db
 from app.logging_config import get_logger
 from app.models.client_device import ClientDevice, DeviceStatus
 from app.models.nfc_card import NfcCard
+from app.models.partner import PartnerAccount
 from app.models.user import User, UserRole, has_menu_permission, is_admin_role, is_dept_head_or_above
 
 logger = get_logger("Deps")
@@ -19,6 +22,10 @@ def resolve_user(db: Session, token: str) -> User:
     """토큰이 가리키는 사용 가능한 직원을 돌려준다. 문제가 있으면 401. (HTTP 요청과 WebSocket 인증이 함께 쓴다)"""
     claims = decode_access_payload(token)
     if claims is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="유효하지 않은 토큰입니다.")
+    if claims.get("typ") == "partner":
+        # 협력업체 토큰으로는 직원용 API 를 쓸 수 없다 (협력업체 전용 /api/partner 만 허용)
+        logger.debug(f"[Auth] 협력업체 토큰으로 직원용 API 접근 거부: sub={claims.get('sub')}")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="유효하지 않은 토큰입니다.")
     email = claims["sub"]
 
@@ -43,6 +50,22 @@ def get_current_user(
     user = resolve_user(db, credentials.credentials)
     set_current_user(user)  # 감사 로그의 "누가"
     return user
+
+
+def get_current_partner(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> PartnerAccount:
+    """협력업체 토큰만 통과. 사용 중지되었거나 사용 기간 밖이면 이미 받은 토큰도 바로 막는다."""
+    claims = decode_access_payload(credentials.credentials) if credentials is not None else None
+    if claims is None or claims.get("typ") != "partner" or not isinstance(claims.get("pid"), int):
+        logger.debug("[PartnerAuth] 협력업체 토큰 아님 또는 잘못된 토큰")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="인증이 필요합니다.")
+    account = db.get(PartnerAccount, claims["pid"])
+    if account is None or not account.is_usable(date.today()):
+        logger.debug(f"[PartnerAuth] 사용할 수 없는 협력업체 계정: pid={claims.get('pid')}")
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="사용 기간이 끝났거나 사용이 중지된 계정입니다.")
+    return account
 
 
 def _ensure_nfc_session_valid(db: Session, claims: dict) -> None:

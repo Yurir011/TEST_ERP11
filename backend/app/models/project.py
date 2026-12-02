@@ -2,7 +2,7 @@ import enum
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Date, DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -41,6 +41,8 @@ class Project(Base):
     # 회차 번호는 저장하지 않고 올해 시작한 묶음 구성원을 시작일 순으로 세어 매번 계산한다.
     series_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
     round_label: Mapped[str | None] = mapped_column(String(50), nullable=True)  # 회차 탭 이름(직접 지정). 없으면 "N회차"
+    # 협력업체 공유: BOM 을 공유했을 때 업체가 BOM 수량을 고칠 수 있는지 (공유 업체 목록은 project_partner_shares)
+    partner_bom_qty_write: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
