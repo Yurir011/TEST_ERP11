@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DateField } from "../../components/ui/DateField";
+import { useIsPartner } from "../../context/useAuth";
 import { ApiError, apiPut } from "../../lib/api";
 import { logDebug, logError } from "../../lib/logger";
 import { PercentPickerPopover } from "./PercentPickerPopover";
@@ -22,6 +23,7 @@ export function ScheduleProgressCard({
   const [savedNotice, setSavedNotice] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const lastSyncedStageProgress = useRef<number | null>(null);
+  const readOnly = useIsPartner(); // 협력업체: 날짜·진행률을 보기만 한다
 
   async function handleSaveSchedule() {
     setError(null);
@@ -65,6 +67,7 @@ export function ScheduleProgressCard({
 
   // 진행상황 항목 체크 결과가 바뀌면 종합 진행률을 자동으로 계산해 반영한다.
   useEffect(() => {
+    if (readOnly) return;
     const stageProgress = calcStageProgress(stages);
     if (stageProgress === null) return;
     if (lastSyncedStageProgress.current === stageProgress) return;
@@ -78,9 +81,21 @@ export function ScheduleProgressCard({
   return (
     <div className="bg-surface border border-border rounded-2xl p-6 mb-6">
       <h2 className="text-sm font-medium text-text-muted mb-3">일정 · 진행율</h2>
-      <p className="text-xs text-text-muted mb-3">
+      <p className={readOnly ? "hidden" : "text-xs text-text-muted mb-3"}>
         시작일·종료일을 등록하면 대시보드의 '프로젝트 진행 현황' 차트에 표시됩니다.
       </p>
+      {readOnly ? (
+        <div className="grid grid-cols-2 gap-4 max-w-md text-sm">
+          <div>
+            <p className="text-xs text-text-muted mb-1.5">시작일</p>
+            <p className="tabular-nums">{project.start_date ?? "-"}</p>
+          </div>
+          <div>
+            <p className="text-xs text-text-muted mb-1.5">종료일</p>
+            <p className="tabular-nums">{project.end_date ?? "-"}</p>
+          </div>
+        </div>
+      ) : (
       <div className="grid grid-cols-2 gap-4 max-w-md">
         <div>
           <label className="block text-xs text-text-muted mb-1.5">시작일</label>
@@ -103,7 +118,9 @@ export function ScheduleProgressCard({
           />
         </div>
       </div>
+      )}
       {error && <p className="text-xs text-danger mt-2">{error}</p>}
+      {!readOnly && (
       <button
         onClick={handleSaveSchedule}
         disabled={isSaving}
@@ -111,6 +128,7 @@ export function ScheduleProgressCard({
       >
         {isSaving ? "저장 중..." : "일정 저장"}
       </button>
+      )}
       {savedNotice && (
         <div
           role="status"
@@ -131,9 +149,9 @@ export function ScheduleProgressCard({
         </div>
         <div className="relative w-2/3 min-w-[240px]">
           <div
-            onClick={() => setPickerOpen(true)}
-            title="클릭하여 진행율을 선택합니다 (진행상황 항목 비율로 자동 계산되기도 합니다)"
-            className="h-6 rounded-lg bg-bg overflow-hidden cursor-pointer"
+            onClick={() => !readOnly && setPickerOpen(true)}
+            title={readOnly ? undefined : "클릭하여 진행율을 선택합니다 (진행상황 항목 비율로 자동 계산되기도 합니다)"}
+            className={`h-6 rounded-lg bg-bg overflow-hidden ${readOnly ? "" : "cursor-pointer"}`}
           >
             <div
               className="h-full rounded-lg transition-all duration-300 bg-progress-4-fg"
@@ -148,7 +166,7 @@ export function ScheduleProgressCard({
             />
           )}
         </div>
-        <p className="text-[11px] text-text-muted mt-1.5">
+        <p className={readOnly ? "hidden" : "text-[11px] text-text-muted mt-1.5"}>
           진행상황 항목 체크 비율로 자동 계산되며, 바를 클릭해 직접 조정할 수도 있습니다.
         </p>
       </div>

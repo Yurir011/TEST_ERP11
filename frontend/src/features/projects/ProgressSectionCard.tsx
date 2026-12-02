@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp, ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { DateTextInput } from "../../components/ui/DateTextInput";
+import { useIsPartner } from "../../context/useAuth";
 import { apiDelete, apiGet, apiPost, apiPut } from "../../lib/api";
 import { logDebug, logError } from "../../lib/logger";
 import { PercentPickerPopover } from "./PercentPickerPopover";
@@ -24,6 +25,7 @@ export function ProgressSectionCard({
   onStagesChange: (stages: ProgressStage[]) => void;
 }) {
   const { confirm } = useDialog();
+  const readOnly = useIsPartner(); // 협력업체: 바·기간을 보기만 한다 (진행율 기록·기간 수정·이동·삭제·추가 없음)
   const [stages, setStagesState] = useState<ProgressStage[] | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -167,12 +169,12 @@ export function ProgressSectionCard({
   return (
     <div className="bg-surface border border-border rounded-2xl p-6 mb-6">
       <h2 className="text-sm font-semibold mb-1">진행상황</h2>
-      <p className="text-xs text-text-muted mb-4">
+      <p className={readOnly ? "hidden" : "text-xs text-text-muted mb-4"}>
         항목을 등록하고 기간을 정하면 실제 날짜 위치에 맞춰 바가 표시됩니다. 바를 클릭해 진행율을 기록하고, 연필 아이콘으로
         항목 이름과 기간을 바꿀 수 있습니다. (최대 {MAX_PROGRESS_STAGES}개)
       </p>
 
-      {!hasSchedule && (
+      {!hasSchedule && !readOnly && (
         <p className="text-xs text-text-muted mb-4">
           먼저 아래 '일정 · 진행율'에서 프로젝트 시작일·종료일을 등록하면 주차별 타임라인이 표시됩니다.
         </p>
@@ -236,10 +238,10 @@ export function ProgressSectionCard({
               return (
                 <div key={stage.id} className="flex items-center gap-2 group/stage">
                   <div
-                    onClick={() => (delivery ? setDeliveryStageId(stage.id) : setEditingId(editingId === stage.id ? null : stage.id))}
+                    onClick={() => !readOnly && (delivery ? setDeliveryStageId(stage.id) : setEditingId(editingId === stage.id ? null : stage.id))}
                     title={delivery ? "클릭하여 납품 입력" : "클릭하여 기간 수정"}
                     style={{ width: label.widthPx, fontSize: label.fontPx }}
-                    className={`shrink-0 pr-2 font-medium cursor-pointer hover:text-primary ${label.wrap ? "break-all leading-tight" : "whitespace-nowrap"}`}
+                    className={`shrink-0 pr-2 font-medium ${readOnly ? "" : "cursor-pointer hover:text-primary"} ${label.wrap ? "break-all leading-tight" : "whitespace-nowrap"}`}
                   >
                     {stage.name}
                   </div>
@@ -251,7 +253,7 @@ export function ProgressSectionCard({
                           <div className="absolute inset-y-0" style={{ left: `${range.left * 100}%`, width: `${range.width * 100}%`, minWidth: 48 }}>
                             <button
                               type="button"
-                              onClick={() => setDeliveryStageId(stage.id)}
+                              onClick={() => !readOnly && setDeliveryStageId(stage.id)}
                               title="클릭하여 납품 입력"
                               className={`absolute inset-0 rounded-full border text-[10px] font-semibold whitespace-nowrap ${dBarClass}`}
                             >
@@ -276,8 +278,8 @@ export function ProgressSectionCard({
                             style={{ left: `${range.left * 100}%`, width: `${range.width * 100}%`, minWidth: 14 }}
                           >
                             <div
-                              onClick={() => setOpenPickerId(stage.id)}
-                              className="absolute inset-0 rounded-full bg-bg border border-border overflow-hidden cursor-pointer"
+                              onClick={() => !readOnly && setOpenPickerId(stage.id)}
+                              className={`absolute inset-0 rounded-full bg-bg border border-border overflow-hidden ${readOnly ? "" : "cursor-pointer"}`}
                               title="클릭하여 진행율 기록"
                             >
                               <div
@@ -315,9 +317,9 @@ export function ProgressSectionCard({
                         </>
                       ) : (
                         <div
-                          onClick={() => setEditingId(editingId === stage.id ? null : stage.id)}
+                          onClick={() => !readOnly && setEditingId(editingId === stage.id ? null : stage.id)}
                           title="클릭하여 기간 수정"
-                          className="absolute inset-0 flex items-center cursor-pointer"
+                          className={`absolute inset-0 flex items-center ${readOnly ? "" : "cursor-pointer"}`}
                         >
                           <span className="text-[11px] text-text-muted hover:text-primary">기간을 설정해주세요</span>
                         </div>
@@ -327,7 +329,7 @@ export function ProgressSectionCard({
                     <div className="flex-1 relative h-6 flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setDeliveryStageId(stage.id)}
+                        onClick={() => !readOnly && setDeliveryStageId(stage.id)}
                         title="클릭하여 납품 입력"
                         className={`h-6 min-w-[5rem] flex-1 rounded-lg border text-[10px] font-semibold ${dBarClass}`}
                       >
@@ -338,8 +340,8 @@ export function ProgressSectionCard({
                   ) : (
                     <div className="flex-1 relative h-6">
                       <div
-                        onClick={() => setOpenPickerId(stage.id)}
-                        className="absolute inset-0 rounded-lg bg-bg border border-border overflow-hidden cursor-pointer"
+                        onClick={() => !readOnly && setOpenPickerId(stage.id)}
+                        className={`absolute inset-0 rounded-lg bg-bg border border-border overflow-hidden ${readOnly ? "" : "cursor-pointer"}`}
                         title="클릭하여 진행율 기록"
                       >
                         <div
@@ -360,6 +362,7 @@ export function ProgressSectionCard({
                     </div>
                   )}
 
+                  {!readOnly && (<>
                   <div className="shrink-0 flex flex-col -my-1">
                     <button
                       type="button"
@@ -396,6 +399,7 @@ export function ProgressSectionCard({
                   >
                     <Trash2 size={12} />
                   </button>
+                  </>)}
                 </div>
               );
             })}
@@ -435,7 +439,7 @@ export function ProgressSectionCard({
         </div>
       )}
 
-      {showAddForm ? (
+      {readOnly ? null : showAddForm ? (
         <form onSubmit={handleAdd} className="flex items-center gap-2">
           <input
             autoFocus

@@ -95,65 +95,11 @@ class PartnerMeOut(BaseModel):
     access_end: date
 
 
-class PartnerProjectOut(BaseModel):
-    id: int
-    name: str
-    client_name: str
-    status: str
-    start_date: date | None
-    end_date: date | None
-    progress_percent: int
+class BomSheetQtyChange(BaseModel):
+    row: int = Field(ge=1)  # 엑셀 행 번호
+    quantity: int = Field(ge=0, le=MAX_QUANTITY)  # 엑셀 BOM 은 0(안 쓰는 줄)도 쓴다
 
 
-class PartnerStageOut(BaseModel):
-    id: int
-    name: str
-    start_date: date | None
-    end_date: date | None
-    progress_percent: int
-
-
-class PartnerNoteOut(BaseModel):
-    id: int
-    parent_id: int | None
-    note_date: date
-    content: str
-    author_name: str | None
-    created_at: datetime
-
-
-class PartnerFileOut(BaseModel):
-    id: int
-    category: str
-    group: str | None
-    filename: str
-    file_size: int
-
-
-class PartnerReleaseOut(BaseModel):
-    id: int
-    version: str
-    release_date: date
-    categories: list[str]
-    files: list[PartnerFileOut]
-
-
-class PartnerProjectDetailOut(PartnerProjectOut):
-    memo: str | None
-    stages: list[PartnerStageOut]
-    notes: list[PartnerNoteOut]
-    releases: list[PartnerReleaseOut]
-    bom_shared: bool
-    bom_qty_write: bool
-
-
-class PartnerBomLineOut(BaseModel):
-    id: int
-    code: str | None
-    item_name: str
-    quantity: int
-    note: str | None
-
-
-class PartnerBomQtyIn(BaseModel):
-    quantity: int = Field(gt=0, le=MAX_QUANTITY)  # 직원 화면 BOM 과 같은 범위
+class BomSheetQtyIn(BaseModel):
+    sheet: str = Field(min_length=1, max_length=100)
+    changes: list[BomSheetQtyChange] = Field(min_length=1, max_length=2000)

@@ -3,12 +3,13 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { MainLayout } from "../../components/layout/MainLayout";
 import { useDialog } from "../../components/ui/dialog/useDialog";
-import { useAuth } from "../../context/useAuth";
+import { useAuth, useIsPartner } from "../../context/useAuth";
 import { ApiError, apiDelete, apiGet, apiPost, apiPut, downloadFile } from "../../lib/api";
 import { logDebug, logError } from "../../lib/logger";
 import { DateNotesCard } from "./DateNotesCard";
 import { ProgressSectionCard } from "./ProgressSectionCard";
 import { ProjectBomCard } from "./ProjectBomCard";
+import { ProjectReleasePanel } from "./ProjectReleasePanel";
 import { ProjectShareBar } from "./ProjectShareBar";
 import { useProjectShare } from "./partnerShare";
 import { ProjectRoundTabs, roundName } from "./ProjectRoundTabs";
@@ -48,7 +49,9 @@ export function ProjectDetailPage() {
   const [statusError, setStatusError] = useState<string | null>(null);
   const { user } = useAuth();
   const [isDeletingRound, setIsDeletingRound] = useState(false);
-  const share = useProjectShare(Number(id)); // 협력업체 공유: [공유]를 누르면 파일 관리에 체크박스가 생긴다
+  // 협력업체로 로그인했으면 같은 화면을 읽기 전용으로 보여 준다 (이름·상태 변경, 탭, 공유, 구매·문서 없음)
+  const isPartner = useIsPartner();
+  const share = useProjectShare(Number(id), !isPartner); // 협력업체 공유: [공유]를 누르면 파일 관리에 체크박스가 생긴다
 
   function loadProject() {
     apiGet<Project>(`/api/projects/${id}`)
@@ -60,6 +63,7 @@ export function ProjectDetailPage() {
   }
 
   function loadDocuments() {
+    if (isPartner) return; // 견적서·거래명세서는 협력업체에 보이지 않는다
     apiGet<SalesDocument[]>(`/api/sales-documents?project_id=${id}`)
       .then(setDocuments)
       .catch((err) => logError("ProjectDetail", "문서 목록 조회 실패", err));
@@ -251,6 +255,7 @@ export function ProjectDetailPage() {
                 ) : (
                   <div className="flex items-center gap-2 min-w-0">
                     <h1 className="text-xl font-semibold break-words min-w-0">{project.name}</h1>
+                    {!isPartner && (
                     <button
                       type="button"
                       onClick={startRename}
@@ -260,6 +265,7 @@ export function ProjectDetailPage() {
                     >
                       <Pencil size={15} />
                     </button>
+                    )}
                   </div>
                 )}
                 {nameError && <p className="text-xs text-danger mt-1">{nameError}</p>}
@@ -268,16 +274,17 @@ export function ProjectDetailPage() {
                 {project.status === "discarded" && (
                   <p className="text-sm text-text-muted mt-2">폐기 사유: {project.discard_reason || "입력된 사유 없음"}</p>
                 )}
-                <ProjectShareBar share={share} />
+                {!isPartner && <ProjectShareBar share={share} />}
               </div>
               <div className="flex gap-1.5 shrink-0">
                 {STATUS_OPTIONS.map((s) => (
                   <button
                     key={s}
+                    disabled={isPartner}
                     onClick={() => handleStatusButton(s)}
                     className={`text-xs px-3 py-1.5 rounded-full font-medium transition-opacity ${
                       PROJECT_STATUS_STYLES[s]
-                    } ${project.status === s ? "" : "opacity-40 hover:opacity-70"}`}
+                    } ${project.status === s ? "" : isPartner ? "opacity-40" : "opacity-40 hover:opacity-70"} disabled:cursor-default`}
                   >
                     {PROJECT_STATUS_LABELS[s]}
                   </button>
@@ -306,7 +313,7 @@ export function ProjectDetailPage() {
               </div>
             )}
             {statusError && <p className="text-xs text-danger mt-2">{statusError}</p>}
-            <div className="flex justify-end gap-2 mt-3 -mr-2">
+            <div className={isPartner ? "hidden" : "flex justify-end gap-2 mt-3 -mr-2"}>
               {project.status === "discarded" && (
                 <button
                   type="button"
@@ -333,7 +340,14 @@ export function ProjectDetailPage() {
 
           <ProjectRoundTabs project={project} onRenamed={(u) => setProject((cur) => (cur && cur.id === u.id ? { ...cur, round_label: u.round_label } : cur))} />
 
-          <ProjectBomCard key={project.id} projectId={project.id} share={share.control} />
+          {isPartner ? (
+            // 협력업체: BOM 등록·출고 줄 없이 파일 관리(공유 항목만)만
+            <div className="bg-surface border border-border rounded-2xl mb-6">
+              <ProjectReleasePanel key={project.id} projectId={project.id} formOpen={false} setFormOpen={() => {}} onOpenBom={() => {}} onOpenGerberViewer={() => {}} />
+            </div>
+          ) : (
+            <ProjectBomCard key={project.id} projectId={project.id} share={share.control} />
+          )}
 
           <ScheduleProgressCard key={project.id} project={project} stages={stages} onUpdated={setProject} />
 
@@ -341,7 +355,7 @@ export function ProjectDetailPage() {
 
           <DateNotesCard key={project.id} project={project} />
 
-          <ProjectPurchaseList key={project.id} projectId={project.id} />
+          {!isPartner && <ProjectPurchaseList key={project.id} projectId={project.id} />}
 
           {setGroups !== null && setGroups.length > 0 && (
             <h3 className="text-xs font-medium text-text-muted mb-2">이전 방식으로 작성한 문서</h3>

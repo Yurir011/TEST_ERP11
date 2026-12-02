@@ -107,14 +107,23 @@ def list_projects(
 @router.get("/progress-overview", response_model=list[ProjectProgressOverviewOut])
 def progress_overview(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """진행 중·견적 프로젝트를 마감 임박순(마감일 없는 것은 뒤)으로, 진행 단계·구매 단계와 함께 돌려준다."""
-    projects = (
+    items = build_progress_overview(db)
+    logger.debug(f"[Projects] 진행 현황 조회: 카드 {len(items)}건, by={current_user.id}")
+    return items
+
+
+def build_progress_overview(db: Session, only_ids: set[int] | None = None) -> list[ProjectProgressOverviewOut]:
+    """진행 현황 카드 목록. only_ids 를 주면 그 프로젝트들만 대상으로 한다 (협력업체 화면: 공유된 프로젝트만)."""
+    query = (
         db.query(Project)
         .options(joinedload(Project.client), selectinload(Project.progress_stages), selectinload(Project.purchase_steps))
         # 새 프로젝트는 견적 상태·진행률 0% 로 시작하므로, 견적도 함께 보여 줘야 등록 즉시 카드가 생긴다.
         # 회차 묶음은 완료 상태인 회차도 후보로 읽는다(아래 "지금 진행 중" 규칙으로 거른다).
         .filter(Project.status.in_([ProjectStatus.estimate, ProjectStatus.in_progress, ProjectStatus.completed]))
-        .all()
     )
+    if only_ids is not None:
+        query = query.filter(Project.id.in_(only_ids))
+    projects = query.all()
     info = _round_info(db, projects)
     today = date.today()
 
@@ -152,7 +161,7 @@ def progress_overview(db: Session = Depends(get_db), current_user: User = Depend
         or p.id in keep_ids
     ]
     projects.sort(key=lambda p: (p.end_date is None, p.end_date or date.max, p.id))
-    logger.debug(f"[Projects] 진행 현황 조회: 카드 {len(projects)}건 (회차 묶음 {len(chosen)}개 합침), by={current_user.id}")
+    logger.debug(f"[Projects] 진행 현황 계산: 카드 {len(projects)}건 (회차 묶음 {len(chosen)}개 합침), only_ids={only_ids is not None}")
     return [
         ProjectProgressOverviewOut(
             id=p.id,

@@ -34,6 +34,7 @@ from app.routers import (
     notices,
     notifications,
     partner,
+    partner_view,
     payment_accounts,
     payments,
     push,
@@ -109,7 +110,7 @@ app.include_router(transactions.router)
 app.include_router(project_gerbers.router)
 app.include_router(project_files.router)
 app.include_router(project_releases.router)
-app.include_router(partner.partner_router)
+app.include_router(partner_view.router)
 app.include_router(partner.accounts_router)
 app.include_router(partner.share_router)
 app.include_router(transaction_files.router)

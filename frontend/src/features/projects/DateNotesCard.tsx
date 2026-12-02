@@ -1,7 +1,7 @@
 import { CalendarDays, CornerDownRight, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useDialog } from "../../components/ui/dialog/useDialog";
-import { useAuth } from "../../context/useAuth";
+import { useAuth, useIsPartner } from "../../context/useAuth";
 import { ApiError, apiDelete, apiGet, apiPost, apiPut } from "../../lib/api";
 import { isAdminRole } from "../../lib/auth";
 import { todayISO } from "../../lib/date";
@@ -25,6 +25,7 @@ import type { Project } from "./types";
 // "날짜별 메모": 평소에는 날짜별 메모 목록만 보이고, 날짜 버튼을 눌렀을 때만 작은 달력이 뜬다. 메모마다 작성자와 시간이 남는다.
 export function DateNotesCard({ project }: { project: Project }) {
   const { user } = useAuth();
+  const readOnly = useIsPartner(); // 협력업체: 읽기만 (메모·답글 쓰기 없음)
   const { confirm } = useDialog();
   const today = todayISO();
   const [notes, setNotes] = useState<ProjectDateNote[] | null>(null);
@@ -204,6 +205,7 @@ export function DateNotesCard({ project }: { project: Project }) {
               {n.author_name ?? "알 수 없음"} · {isRoot ? formatNoteTime(n.created_at) : formatNoteDateTime(n.created_at)}
               {n.edited_at ? " · 수정됨" : ""}
             </span>
+            {!readOnly && (
             <button
               type="button"
               onClick={() => {
@@ -216,6 +218,7 @@ export function DateNotesCard({ project }: { project: Project }) {
               <CornerDownRight size={12} />
               답글{isRoot && below > 0 ? ` ${below}` : directCount > 0 ? ` ${directCount}` : ""}
             </button>
+            )}
             {canEdit(n) && !editing && (
               <button
                 type="button"
@@ -270,6 +273,7 @@ export function DateNotesCard({ project }: { project: Project }) {
         <span className="text-xs text-text-muted">{notes ? `${notes.filter((n) => n.parent_id === null).length}개${notes.some((n) => n.parent_id !== null) ? ` · 답글 ${notes.filter((n) => n.parent_id !== null).length}개` : ""} · 최근 날짜 순` : ""}</span>
       </div>
 
+      {!readOnly && (
       <form onSubmit={handleAdd} className="relative flex flex-wrap items-start gap-2 mb-4">
         <div ref={popoverRef} className="relative">
           <button
@@ -357,13 +361,14 @@ export function DateNotesCard({ project }: { project: Project }) {
           저장
         </button>
       </form>
+      )}
 
       {error && <p className="text-xs text-danger mb-3">{error}</p>}
 
       {notes === null && !error && <p className="text-sm text-text-muted">불러오는 중...</p>}
       {notes !== null && groups.length === 0 && (
         <div className="bg-bg border border-dashed border-border rounded-xl p-5 text-center text-xs text-text-muted">
-          아직 남긴 메모가 없습니다. 위에서 날짜를 지정해 첫 메모를 남겨 보세요.
+          {readOnly ? "남긴 메모가 없습니다." : "아직 남긴 메모가 없습니다. 위에서 날짜를 지정해 첫 메모를 남겨 보세요."}
         </div>
       )}
 

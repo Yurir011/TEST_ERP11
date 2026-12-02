@@ -2,11 +2,13 @@ import { Share2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDialog } from "../../components/ui/dialog/useDialog";
 import { DateField } from "../../components/ui/DateField";
+import { useIsPartner } from "../../context/useAuth";
 import { ApiError, apiDelete, apiGet, apiPost, apiPut, apiUploadForm, downloadFile } from "../../lib/api";
 import { todayISO } from "../../lib/date";
 import { logDebug, logError } from "../../lib/logger";
 import { formatBytes } from "../gerber/types";
 import { BomSheetPanel } from "./BomSheetPanel";
+import { PartnerBomSheetPanel } from "./PartnerBomSheetPanel";
 import type { ShareControl } from "./partnerShare";
 
 export type ReleaseCategory = "bom" | "gerber" | "pnp" | "kicad" | "step" | "firmware" | "gui";
@@ -34,6 +36,8 @@ export interface Release {
   version: string;
   release_date: string; // YYYY-MM-DD
   files: ReleaseFile[];
+  /** 협력업체에 공유한 항목 (협력업체 화면에서는 이 항목만 보인다) */
+  partner_categories?: ReleaseCategory[];
 }
 
 const fmtDate = (iso: string) => iso.replace(/-/g, "/");
@@ -61,6 +65,7 @@ export function ProjectReleasePanel({
   share?: ShareControl;
 }) {
   const dialog = useDialog();
+  const readOnly = useIsPartner(); // 협력업체: 공유 항목만 보고, 받기는 [받기]로 확인 후, BOM 엑셀은 화면으로 열어 수량만 고친다
   const base = `/api/projects/${projectId}/releases`;
   const [rows, setRows] = useState<Release[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -105,6 +110,11 @@ export function ProjectReleasePanel({
   }, [shareMode]);
 
   const cur = rows?.find((r) => r.id === curId) ?? rows?.[0] ?? null;
+  const visibleCats = readOnly ? RELEASE_CATEGORIES.filter((c) => cur?.partner_categories?.includes(c.key)) : RELEASE_CATEGORIES;
+  // 협력업체 화면: 고른 항목이 이 버전에 공유되지 않았으면 공유된 첫 항목으로
+  useEffect(() => {
+    if (readOnly && visibleCats.length > 0 && !visibleCats.some((c) => c.key === cat)) setCat(visibleCats[0].key);
+  }, [readOnly, visibleCats, cat]);
   const catInfo = RELEASE_CATEGORIES.find((c) => c.key === cat)!;
   const catFiles = (cur?.files ?? []).filter((f) => f.category === cat);
 
@@ -224,7 +234,38 @@ export function ProjectReleasePanel({
     }
   }
 
+  /** 협력업체 화면의 [받기]: 받을지 한 번 묻고 받는다 */
+  async function confirmDownload(f: ReleaseFile) {
+    if (!cur) return;
+    if (!(await dialog.confirm(`"${f.filename}" 파일을 받을까요?`, { okLabel: "받기" }))) return;
+    logDebug("ProjectRelease", `파일 받기(확인 후): id=${f.id}`);
+    try {
+      await downloadFile(`${base}/${cur.id}/files/${f.id}/file`, f.filename);
+    } catch (err) {
+      fail("파일 받기 실패", err, "파일을 받지 못했습니다.");
+    }
+  }
+
   function fileRow(f: ReleaseFile) {
+    const isBomXlsx = f.category === "bom" && /\.xls[xm]$/i.test(f.filename);
+    if (readOnly) {
+      return (
+        <div key={f.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-bg px-3 py-[9px] text-[13px]">
+          <span aria-hidden>📄</span>
+          {isBomXlsx ? (
+            <button type="button" onClick={() => setSheetFile(f)} title="눌러서 화면으로 보기" className="min-w-0 break-all text-left hover:text-primary hover:underline">
+              {f.filename}
+            </button>
+          ) : (
+            <span className="min-w-0 break-all">{f.filename}</span>
+          )}
+          <span className="ml-auto shrink-0 text-xs text-text-muted">{formatBytes(f.file_size)}</span>
+          <button type="button" onClick={() => void confirmDownload(f)} aria-label={`${f.filename} 받기`} className="shrink-0 rounded-md border border-border bg-surface px-2 py-0.5 text-xs hover:border-primary">
+            받기
+          </button>
+        </div>
+      );
+    }
     return (
       <div key={f.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-border bg-bg px-3 py-[9px] text-[13px]">
         {delMode ? (
@@ -257,7 +298,7 @@ export function ProjectReleasePanel({
   }
 
   return (
-    <div className={`border-t border-border px-4 py-4 ${shareMode ? "bg-tile-blue/40 ring-2 ring-inset ring-primary/40" : ""}`} aria-label="프로젝트 파일 관리">
+    <div className={`${readOnly ? "" : "border-t border-border"} px-4 py-4 ${shareMode ? "bg-tile-blue/40 ring-2 ring-inset ring-primary/40" : ""}`} aria-label="프로젝트 파일 관리">
       {formOpen && (
         <form
           className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-border p-3"
@@ -295,7 +336,7 @@ export function ProjectReleasePanel({
           {/* 히스토리 (파일이 없으면 한 줄로 축소) */}
           <div className={rows.length === 0 ? "flex min-w-0 flex-1 flex-wrap items-center gap-3.5" : `flex min-w-0 flex-col md:border-r md:pr-4 ${expanded ? "md:border-border" : "md:border-transparent"}`}>
             <b className={rows.length === 0 ? "text-sm" : "mb-2 block text-sm"}>히스토리</b>
-            {rows.length === 0 && <p className="min-w-40 flex-1 text-sm text-text-muted">등록된 파일이 없습니다. [파일 등록]으로 첫 버전을 만들어 주세요.</p>}
+            {rows.length === 0 && <p className="min-w-40 flex-1 text-sm text-text-muted">{readOnly ? "공유받은 파일이 없습니다." : "등록된 파일이 없습니다. [파일 등록]으로 첫 버전을 만들어 주세요."}</p>}
             {rows.map((r) => (
               <div key={r.id} className="mb-2">
                 <button
@@ -319,7 +360,7 @@ export function ProjectReleasePanel({
                 </button>
               </div>
             ))}
-            <div className={rows.length === 0 ? "flex flex-wrap gap-1.5" : "mt-8 flex flex-wrap gap-1.5"}>
+            <div className={readOnly ? "hidden" : rows.length === 0 ? "flex flex-wrap gap-1.5" : "mt-8 flex flex-wrap gap-1.5"}>
               <button type="button" title="버전 추가" aria-label="버전 추가" onClick={() => setFormOpen(true)} className={iconBtn}>
                 ➕
               </button>
@@ -340,7 +381,7 @@ export function ProjectReleasePanel({
                 {shareMode && <span className="ml-auto shrink-0 text-xs text-primary">공유할 항목 체크</span>}
               </div>
               <div className="grid gap-2">
-                {RELEASE_CATEGORIES.map((c) => {
+                {visibleCats.map((c) => {
                   const shared = share?.isShared(cur.id, c.key) ?? false;
                   return (
                     <div
@@ -379,7 +420,7 @@ export function ProjectReleasePanel({
               <div className="flex min-h-5 flex-wrap items-center gap-2">
                 <b className="text-sm">{catInfo.label}</b>
                 <span className="text-xs text-text-muted">· {cur.version}</span>
-                {cat === "bom" && (
+                {cat === "bom" && (!readOnly || catFiles.some((f) => /\.xls[xm]$/i.test(f.filename))) && (
                   <button
                     type="button"
                     onClick={() => {
@@ -394,7 +435,7 @@ export function ProjectReleasePanel({
                     BOM 표 열기
                   </button>
                 )}
-                {cat === "gerber" && (
+                {cat === "gerber" && !readOnly && (
                   <button type="button" onClick={onOpenGerberViewer} className="-my-1 ml-auto rounded-lg border border-border bg-bg px-2.5 py-1 text-xs font-medium hover:border-primary">
                     Gerber Viewer
                   </button>
@@ -414,11 +455,11 @@ export function ProjectReleasePanel({
                 ) : (
                   <>
                     {catFiles.map(fileRow)}
-                    {catFiles.length === 0 && <p className="text-xs text-text-muted">올린 파일이 없습니다. 아래 ➕ 로 올려 주세요.</p>}
+                    {catFiles.length === 0 && <p className="text-xs text-text-muted">{readOnly ? "올린 파일이 없습니다." : "올린 파일이 없습니다. 아래 ➕ 로 올려 주세요."}</p>}
                   </>
                 )}
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className={readOnly ? "hidden" : "mt-3 flex flex-wrap items-center gap-2"}>
                 {catInfo.grouped && (
                   <div className="inline-flex overflow-hidden rounded-lg border border-border text-xs" role="group" aria-label="올릴 묶음">
                     {(["bin", "src"] as const).map((g) => (
@@ -469,7 +510,8 @@ export function ProjectReleasePanel({
           )}
         </div>
       )}
-      {sheetFile && cur && <BomSheetPanel projectId={projectId} base={`${base}/${cur.id}`} fileId={sheetFile.id} filename={sheetFile.filename} onClose={() => setSheetFile(null)} />}
+      {sheetFile && cur && readOnly && <PartnerBomSheetPanel base={`${base}/${cur.id}`} fileId={sheetFile.id} filename={sheetFile.filename} onClose={() => setSheetFile(null)} />}
+      {sheetFile && cur && !readOnly && <BomSheetPanel projectId={projectId} base={`${base}/${cur.id}`} fileId={sheetFile.id} filename={sheetFile.filename} onClose={() => setSheetFile(null)} />}
     </div>
   );
 }

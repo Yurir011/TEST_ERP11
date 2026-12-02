@@ -22,3 +22,11 @@ export function useAuth() {
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
 }
+
+/**
+ * 협력업체로 로그인해 직원 화면(프로젝트관리)을 읽기 전용으로 보고 있는지.
+ * Provider 없이 그리는 테스트에서도 쓸 수 있게 useAuth 대신 컨텍스트를 직접 읽는다 (없으면 false).
+ */
+export function useIsPartner(): boolean {
+  return !!useContext(AuthContext)?.partner;
+}

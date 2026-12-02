@@ -1,4 +1,5 @@
 import { Check, Pencil, Plus, X } from "lucide-react";
+import { useIsPartner } from "../../context/useAuth";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, apiGet, apiPut } from "../../lib/api";
@@ -16,6 +17,7 @@ export function ProjectRoundTabs({ project, onRenamed }: { project: Project; onR
   const [rounds, setRounds] = useState<Project[]>([]);
   // 지금 보는 탭의 이름 바꾸기 (연필 → 입력칸, Enter 저장 / Esc 취소, 비우고 저장하면 기본 이름으로 되돌아간다)
   const [editing, setEditing] = useState(false);
+  const readOnly = useIsPartner(); // 협력업체: 회차 이름 바꾸기 없음
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -94,7 +96,7 @@ export function ProjectRoundTabs({ project, onRenamed }: { project: Project; onR
               ) : (
                 <span className="flex items-center gap-1">
                   {roundName(r)}
-                  {selected && (
+                  {selected && !readOnly && (
                     <button
                       type="button"
                       onClick={() => {

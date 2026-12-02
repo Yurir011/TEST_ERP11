@@ -71,8 +71,6 @@ const DevicesPage = lazyPage(() => import("./features/settings/DevicesPage"), "D
 const AuditLogsPage = lazyPage(() => import("./features/settings/AuditLogsPage"), "AuditLogsPage");
 const UserFormPage = lazyPage(() => import("./features/settings/UserFormPage"), "UserFormPage");
 const PartnerAccountsPage = lazyPage(() => import("./features/settings/PartnerAccountsPage"), "PartnerAccountsPage");
-const PartnerProjectsPage = lazyPage(() => import("./features/partner/PartnerProjectsPage"), "PartnerProjectsPage");
-const PartnerProjectPage = lazyPage(() => import("./features/partner/PartnerProjectPage"), "PartnerProjectPage");
 const MessengerPage = lazyPage(() => import("./features/messenger/MessengerPage"), "MessengerPage");
 const MailPage = lazyPage(() => import("./features/mail/MailPage"), "MailPage");
 const CalendarPage = lazyPage(() => import("./features/schedule/CalendarPage"), "CalendarPage");
@@ -469,13 +467,14 @@ function App() {
   useUiThemeSync(); // 직원이 고른 화면 색 테마(계정에 저장)를 PC·모바일 모두에 적용
   useMobilePush(); // 앱(아이폰)에서만: 로그인하면 푸시 토큰 등록, 알림을 탭하면 해당 화면으로 이동
   if (partner) {
-    // 협력업체 계정: 공유받은 프로젝트 화면만 있다 (직원 메뉴·사이드바 없음)
+    // 협력업체 계정: 공유받은 프로젝트관리 화면만 있다
     return (
       <Suspense fallback={pageFallback}>
         <Routes>
-          <Route path="/partner" element={<PartnerProjectsPage />} />
-          <Route path="/partner/projects/:id" element={<PartnerProjectPage />} />
-          <Route path="*" element={<Navigate to="/partner" replace />} />
+          {/* 직원과 같은 프로젝트관리 화면을 읽기 전용으로 쓴다 (API 는 lib/api.ts 에서 협력업체 경로로 바뀐다) */}
+          <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/projects/:id" element={<ProjectDetailPage />} />
+          <Route path="*" element={<Navigate to="/projects" replace />} />
         </Routes>
       </Suspense>
     );

@@ -32,7 +32,7 @@ export function isCategoryShared(share: ProjectShare | null, releaseId: number, 
 }
 
 /** 프로젝트 상세의 [공유] 상태. [공유]를 누르면 draft 를 만들어 고치고, [완료]에 한 번에 저장한다. */
-export function useProjectShare(projectId: number) {
+export function useProjectShare(projectId: number, enabled = true) {
   const [saved, setSaved] = useState<ProjectShare | null>(null);
   const [draft, setDraft] = useState<ProjectShare | null>(null);
   const [companies, setCompanies] = useState<string[]>([]); // 공유할 수 있는 업체명 (사용 중인 협력업체 계정의 업체)
@@ -43,6 +43,7 @@ export function useProjectShare(projectId: number) {
     setSaved(null);
     setDraft(null);
     setError(null);
+    if (!enabled) return;
     logDebug("PartnerShare", `공유 설정 조회 시작: project_id=${projectId}`);
     apiGet<ProjectShare>(`/api/projects/${projectId}/partner-share`)
       .then((s) => {
@@ -50,7 +51,7 @@ export function useProjectShare(projectId: number) {
         setSaved(s);
       })
       .catch((err) => logError("PartnerShare", "공유 설정 조회 실패", err));
-  }, [projectId]);
+  }, [projectId, enabled]);
 
   const open = useCallback(() => {
     setDraft(saved ? structuredClone(saved) : { companies: [], bom_qty_write: false, releases: [] });

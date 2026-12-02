@@ -8,6 +8,7 @@ import { AttendanceToggle } from "../../features/attendance/AttendanceToggle";
 import { DesktopUpdateNotice } from "../../features/desktop/DesktopUpdateNotice";
 import { TITLE_LABELS } from "../../lib/auth";
 import { BackButton } from "../ui/BackButton";
+import { PartnerSidebar } from "./PartnerSidebar";
 import { Sidebar } from "./Sidebar";
 import { SiteAdminSidebar } from "./SiteAdminSidebar";
 
@@ -23,7 +24,7 @@ interface MainLayoutProps {
 }
 
 export function MainLayout({ title, description, actions, showBack = false, hideTitle = false, children }: MainLayoutProps) {
-  const { user, logout } = useAuth();
+  const { user, partner, logout } = useAuth();
   const tabShell = useTabShell();
   const loc = useLocation();
   const setTabTitle = tabShell?.setTitle;
@@ -61,6 +62,36 @@ export function MainLayout({ title, description, actions, showBack = false, hide
         </div>
         {children}
       </main>
+    );
+  }
+
+  // 협력업체: 같은 틀에 프로젝트관리 메뉴 하나짜리 사이드바와 업체 이름 줄 (출퇴근·알림 등 직원 기능 없음)
+  if (partner) {
+    return (
+      <div className="flex min-h-screen">
+        <PartnerSidebar />
+        <main className="flex-1 px-10 py-8">
+          <div className="flex items-center justify-end gap-3 mb-4">
+            <span className="text-sm text-text">
+              {partner.company_name} <span className="text-text-muted">{partner.contact_name ?? partner.login_id} · ~{partner.access_end}</span>
+            </span>
+            <span className="w-px h-4 bg-border" />
+            <button onClick={logout} className="flex items-center gap-1 text-xs text-text-muted hover:text-danger transition-colors">
+              <LogOut size={13} />
+              로그아웃
+            </button>
+          </div>
+          {showBack && <BackButton className="mb-3" />}
+          <div className="flex items-start justify-between mb-8">
+            <div>
+              <h1 className={hideTitle ? "sr-only" : "text-2xl font-semibold text-text"}>{title}</h1>
+              {description && <p className={hideTitle ? "text-xl text-text-muted" : "text-sm text-text-muted mt-1"}>{description}</p>}
+            </div>
+            {actions && <div className="flex items-center gap-3">{actions}</div>}
+          </div>
+          {children}
+        </main>
+      </div>
     );
   }
 

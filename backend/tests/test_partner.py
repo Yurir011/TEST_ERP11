@@ -4,7 +4,6 @@ from datetime import date, timedelta
 
 from app.config import settings
 from app.models.project import Project
-from app.models.project_bom import ProjectBomLine
 from app.models.user import JobTitle, UserRole
 
 TODAY = date.today()
@@ -35,8 +34,6 @@ def _setup(client, db, make_user, make_client, auth_headers, tmp_path, monkeypat
     p = Project(name="젠더7", client_id=c.id, created_by=staff.id)
     other = Project(name="비공유 프로젝트", client_id=c.id, created_by=staff.id)
     db.add_all([p, other])
-    db.flush()
-    db.add(ProjectBomLine(project_id=p.id, item_name="MCU", quantity=1, note="U1"))
     db.flush()
     base = f"/api/projects/{p.id}/releases"
     rid = client.post(base, headers=h_staff, json={"version": "V.7.0"}).json()["id"]
@@ -109,12 +106,17 @@ def test_shared_scope_and_download(client, db, make_user, make_client, auth_head
     staff_rel = client.get(f"/api/projects/{s['p'].id}/releases", headers=s["h_staff"]).json()
     assert staff_rel[0]["partner_categories"] == ["bom"]
 
+    # 직원 화면과 같은 모양(ProjectOut)으로, 공유된 것만
     assert [p["name"] for p in client.get("/api/partner/projects", headers=h).json()] == ["젠더7"]
+    assert [p["name"] for p in client.get("/api/partner/projects/progress-overview", headers=h).json()] == ["젠더7"]
     assert client.get(f"/api/partner/projects/{s['other'].id}", headers=h).status_code == 404
-    d = client.get(f"/api/partner/projects/{s['p'].id}", headers=h).json()
-    assert d["releases"][0]["categories"] == ["bom"]
-    assert [f["filename"] for f in d["releases"][0]["files"]] == ["bom.xlsx"]
-    assert d["bom_shared"] is True and d["bom_qty_write"] is False
+    assert client.get(f"/api/partner/projects/{s['p'].id}", headers=h).json()["client_name"]
+    for sub in ["progress-stages", "deliveries", "date-notes", "rounds"]:
+        assert client.get(f"/api/partner/projects/{s['p'].id}/{sub}", headers=h).status_code == 200, sub
+        assert client.get(f"/api/partner/projects/{s['other'].id}/{sub}", headers=h).status_code == 404, sub
+    rel = client.get(f"/api/partner/projects/{s['p'].id}/releases", headers=h).json()
+    assert rel[0]["partner_categories"] == ["bom"]
+    assert [f["filename"] for f in rel[0]["files"]] == ["bom.xlsx"]
 
     base = f"/api/partner/projects/{s['p'].id}/releases/{s['rid']}/files"
     assert client.get(f"{base}/{s['bom_file']}/file", headers=h).content == b"data-bom.xlsx"
@@ -125,23 +127,48 @@ def test_shared_scope_and_download(client, db, make_user, make_client, auth_head
     assert client.get(f"/api/partner/projects/{s['p'].id}", headers=h).status_code == 404
 
 
-def test_bom_quantity_only_when_allowed(client, db, make_user, make_client, auth_headers, tmp_path, monkeypatch):
+def _bom_xlsx() -> bytes:
+    import io
+
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "BOM"
+    ws.append(["젠더7 BOM"])
+    ws.append([])
+    ws.append(["No", "Item", "Reference number", "수량", "비고"])
+    ws.append([1, "IC", "U1", 1, "메모"])
+    ws.append([2, "R", "R1,R2", 2, None])
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
+def test_bom_sheet_quantity_only_when_allowed(client, db, make_user, make_client, auth_headers, tmp_path, monkeypatch):
     s = _setup(client, db, make_user, make_client, auth_headers, tmp_path, monkeypatch)
+    base = f"/api/projects/{s['p'].id}/releases/{s['rid']}/files"
+    up = client.post(base, headers=s["h_staff"], data={"category": "bom"}, files=[("files", ("real.xlsx", _bom_xlsx(), "application/octet-stream"))])
+    fid = up.json()["files"][-1]["id"]
     h = {"Authorization": f"Bearer {_login(client).json()['access_token']}"}
+    pbase = f"/api/partner/projects/{s['p'].id}/releases/{s['rid']}/files/{fid}"
+
     _share(client, s, cats=("step",))
-    assert client.get(f"/api/partner/projects/{s['p'].id}/bom", headers=h).status_code == 404  # BOM 미공유
+    assert client.get(f"{pbase}/sheet", headers=h).status_code == 404  # BOM 미공유
 
     _share(client, s, cats=("bom",), bom_write=False)
-    lines = client.get(f"/api/partner/projects/{s['p'].id}/bom", headers=h).json()
-    assert [(x["item_name"], x["quantity"]) for x in lines] == [("MCU", 1)]
-    assert "current_qty" not in lines[0]  # 재고 같은 사내 정보는 안 보낸다
-    url = f"/api/partner/projects/{s['p'].id}/bom/{lines[0]['id']}/quantity"
-    assert client.put(url, headers=h, json={"quantity": 5}).status_code == 403
+    sheet = client.get(f"{pbase}/sheet", headers=h).json()
+    assert sheet["columns"][sheet["qty_col"]] == "수량" and sheet["can_edit"] is False
+    assert sheet["row_numbers"] == [4, 5]
+    body = {"sheet": "BOM", "changes": [{"row": 4, "quantity": 5}]}
+    assert client.put(f"{pbase}/sheet/quantities", headers=h, json=body).status_code == 403
 
     _share(client, s, cats=("bom",), bom_write=True)
-    r = client.put(url, headers=h, json={"quantity": 5, "note": "바꾸기 시도", "item_name": "X"})
-    assert r.status_code == 200
-    assert (r.json()["quantity"], r.json()["note"], r.json()["item_name"]) == (5, "U1", "MCU")  # 수량만 바뀐다
-    assert client.put(url, headers=h, json={"quantity": 0}).status_code == 422
+    assert client.get(f"{pbase}/sheet", headers=h).json()["can_edit"] is True
+    assert client.put(f"{pbase}/sheet/quantities", headers=h, json={"sheet": "BOM", "changes": [{"row": 3, "quantity": 9}]}).status_code == 400  # 머리글
+    r = client.put(f"{pbase}/sheet/quantities", headers=h, json=body)
+    assert r.status_code == 200 and r.json() == {"changed": 1}
+    rows = client.get(f"{base}/{fid}/sheet", headers=s["h_staff"]).json()["rows"]
+    assert [x[3] for x in rows] == ["5", "2"] and rows[0][4] == "메모"  # 수량만 바뀐다
     notes = client.get("/api/notifications", headers=auth_headers(s["staff"])).json()
-    assert any("BOM 수량" in (n.get("title") or "") for n in (notes if isinstance(notes, list) else notes.get("items", [])))
+    assert any("BOM 수량" in n["title"] for n in notes)

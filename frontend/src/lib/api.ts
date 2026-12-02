@@ -1,4 +1,4 @@
-import { getToken } from "./auth";
+import { getToken, isPartnerSession } from "./auth";
 import { filenameFromDisposition, showFilePreview } from "./filePreview";
 import { logDebug, logError } from "./logger";
 
@@ -10,7 +10,21 @@ class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/**
+ * 협력업체로 로그인했으면 프로젝트관리 화면(직원 화면을 읽기 전용으로 그대로 씀)의 /api/projects/... 요청을
+ * 협력업체 전용 /api/partner/projects/... 로 바꿔 보낸다 (서버가 공유된 것만 돌려준다).
+ */
+export function routeApiPath(path: string): string {
+  if (path.startsWith("/api/projects") && isPartnerSession()) {
+    const routed = `/api/partner${path.slice(4)}`;
+    logDebug("Api", `협력업체 경로로 변경: ${path} → ${routed}`);
+    return routed;
+  }
+  return path;
+}
+
+async function request<T>(method: string, rawPath: string, body?: unknown): Promise<T> {
+  const path = routeApiPath(rawPath);
   logDebug("Api", `${method} ${path} 요청 시작`);
   const token = getToken();
 
@@ -49,7 +63,8 @@ export const apiPost = <T>(path: string, body?: unknown) => request<T>("POST", p
 export const apiPut = <T>(path: string, body?: unknown) => request<T>("PUT", path, body);
 export const apiDelete = <T = void>(path: string, body?: unknown) => request<T>("DELETE", path, body);
 
-export async function downloadFile(path: string, filename: string) {
+export async function downloadFile(rawPath: string, filename: string) {
+  const path = routeApiPath(rawPath);
   logDebug("Api", `파일 다운로드 시작: ${path}`);
   const token = getToken();
   try {
@@ -76,7 +91,8 @@ export async function downloadFile(path: string, filename: string) {
 }
 
 /** 파일 내용을 바이트로 받는다 (메일에 PDF 를 첨부할 때처럼 저장하지 않고 다른 곳에 넘길 때) */
-export async function fetchFileBytes(path: string): Promise<ArrayBuffer> {
+export async function fetchFileBytes(rawPath: string): Promise<ArrayBuffer> {
+  const path = routeApiPath(rawPath);
   logDebug("Api", `파일 받기 시작: ${path}`);
   const token = getToken();
   try {
@@ -91,7 +107,8 @@ export async function fetchFileBytes(path: string): Promise<ArrayBuffer> {
   }
 }
 
-export async function openFile(path: string, filename?: string) {
+export async function openFile(rawPath: string, filename?: string) {
+  const path = routeApiPath(rawPath);
   logDebug("Api", `파일 열기 시작: ${path}`);
   const token = getToken();
   try {
@@ -117,7 +134,8 @@ export async function openFile(path: string, filename?: string) {
   }
 }
 
-export async function apiUpload<T>(path: string, file: File): Promise<T> {
+export async function apiUpload<T>(rawPath: string, file: File): Promise<T> {
+  const path = routeApiPath(rawPath);
   logDebug("Api", `파일 업로드 시작: ${path}`);
   const token = getToken();
   const formData = new FormData();
@@ -146,7 +164,8 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
 }
 
 /** 파일과 함께 다른 입력값도 보내는 업로드 (FormData 를 그대로 보낸다. Content-Type 은 브라우저가 경계값까지 붙여 준다). */
-export async function apiUploadForm<T>(path: string, form: FormData): Promise<T> {
+export async function apiUploadForm<T>(rawPath: string, form: FormData): Promise<T> {
+  const path = routeApiPath(rawPath);
   logDebug("Api", `폼 업로드 시작: ${path}`);
   const token = getToken();
   try {

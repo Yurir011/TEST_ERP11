@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { MainLayout } from "../../components/layout/MainLayout";
 import { DateField } from "../../components/ui/DateField";
 import { useDialog } from "../../components/ui/dialog/useDialog";
-import { useAuth } from "../../context/useAuth";
+import { useAuth, useIsPartner } from "../../context/useAuth";
 import { ApiError, apiDelete, apiGet } from "../../lib/api";
 import { isAdminRole } from "../../lib/auth";
 import { logDebug, logError } from "../../lib/logger";
@@ -38,6 +38,7 @@ export function ProjectsPage() {
   const dialog = useDialog();
   const { user } = useAuth();
   const canDelete = isAdminRole(user?.role); // 서버도 관리자만 삭제할 수 있다
+  const isPartner = useIsPartner(); // 협력업체: 공유받은 프로젝트만, 납품 통계·새 프로젝트 없음
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [overview, setOverview] = useState<ProgressOverviewItem[] | null>(null);
   const [tab, setTab] = useState<ProjectStatus | "all">("all");
@@ -104,9 +105,9 @@ export function ProjectsPage() {
   return (
     <MainLayout
       title="프로젝트관리"
-      description="프로젝트를 관리하고 견적서·거래명세서를 작성합니다."
+      description={isPartner ? "공유받은 프로젝트를 봅니다." : "프로젝트를 관리하고 견적서·거래명세서를 작성합니다."}
       actions={
-        <div className="flex items-center gap-2">
+        isPartner ? undefined : <div className="flex items-center gap-2">
           <Link
             to="/projects/delivery-stats"
             className="flex items-center gap-1.5 bg-surface border border-border hover:bg-bg text-sm font-medium px-4 py-2 rounded-lg transition-colors"
