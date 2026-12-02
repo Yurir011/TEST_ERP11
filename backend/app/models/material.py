@@ -5,6 +5,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 
 # 자재 항목(분류): 회로부품 / 사출물 / 부자재 / 포장재 / 소모품 중 하나. 항목별로 모아 볼 수 있다. (저장 값 "ic" 는 예전 이름이며 화면에는 "회로부품"으로 보인다)
@@ -34,7 +35,7 @@ MOVEMENT_KINDS = ("in", "add", "return", "out")
 IN_KINDS = ("in", "add", "return")  # 개수를 더하는 종류
 
 
-class Material(Base):
+class Material(CompanyScoped, Base):
     """자재. 항목(회로부품/사출물/부자재/소모품) + 이름을 붙이고, 그 아래 비워 둘 수 있는 속성(트리, 1단계→2단계→3단계…)을 적는다.
 
     현재 개수는 저장하지 않고 입출고 기록(MaterialMovement)의 합계로 계산한다 (수량을 직접 고치지 않으므로 틀려도 추적할 수 있다).

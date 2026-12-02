@@ -6,12 +6,12 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from app.config import settings
 from app.models.client import Client
 from app.models.project import Project
 from app.models.project_document import ProjectDocType, ProjectDocument, ProjectDocumentStatus, calc_amount, format_price
 from app.services.certificate_pdf import FONT_BOLD, FONT_REGULAR, SEAL_MARKER, _ensure_fonts_registered, _StampedSignatureLine
 from app.services.money import vat_amount
+from app.core.company import company_info
 
 DOC_TITLES = {
     ProjectDocType.quotation: "견 적 서",
@@ -56,10 +56,10 @@ def generate_project_document_pdf(doc: ProjectDocument, project: Project | None,
         return t
 
     supplier_rows = [
-        ("상호", settings.company_name),
-        ("대표자", settings.company_ceo_name or "-"),
-        ("사업자번호", settings.company_reg_no or "-"),
-        ("주소", settings.company_address or "-"),
+        ("상호", company_info().name),
+        ("대표자", company_info().ceo_name or "-"),
+        ("사업자번호", company_info().reg_no or "-"),
+        ("주소", company_info().address or "-"),
     ]
     client_rows = [
         ("상호", doc.client_name),

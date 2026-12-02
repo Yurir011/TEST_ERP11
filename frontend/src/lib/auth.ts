@@ -11,6 +11,62 @@ export function setToken(token: string) {
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(ACCOUNT_TYPE_KEY);
+  localStorage.removeItem(COMPANY_KEY);
+}
+
+// 회사 분리: 지금 보고 있는 회사 (벤치소프트·에픽바이오). 모든 요청에 X-Company-Id 로 보내고, 서버가 그 회사 자료만 준다.
+const COMPANY_KEY = "erp_company_id";
+const COMPANY_CODE_KEY = "erp_company_code";
+
+export type CompanyCode = "bench" | "epik";
+
+export interface Company {
+  id: number;
+  code: CompanyCode;
+  name: string;
+  ceo_name: string;
+  address: string;
+  reg_no: string;
+  biz_type: string;
+  biz_class: string;
+  email: string;
+  phone: string;
+  doc_prefix: string;
+  has_stamp: boolean;
+}
+
+export function getCompanyId(): string | null {
+  try {
+    return localStorage.getItem(COMPANY_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function clearCurrentCompany() {
+  localStorage.removeItem(COMPANY_KEY);
+  localStorage.removeItem(COMPANY_CODE_KEY);
+}
+
+export function setCurrentCompany(c: Pick<Company, "id" | "code">) {
+  localStorage.setItem(COMPANY_KEY, String(c.id));
+  localStorage.setItem(COMPANY_CODE_KEY, c.code);
+}
+
+/** 로고를 고를 때 쓰는 지금 회사 코드 (로그인 전이거나 모르면 bench) */
+export function getCompanyCode(): CompanyCode {
+  try {
+    return localStorage.getItem(COMPANY_CODE_KEY) === "epik" ? "epik" : "bench";
+  } catch {
+    return "bench";
+  }
+}
+
+/** 서버 요청에 붙이는 인증·회사 머리글 */
+export function authHeaders(): Record<string, string> {
+  const token = getToken();
+  const company = getCompanyId();
+  return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(company ? { "X-Company-Id": company } : {}) };
 }
 
 // 로그인한 계정 종류: 직원(기본) 또는 협력업체. 새로고침 때 어떤 "내 정보" API 로 확인할지 고르는 데 쓴다.
@@ -89,6 +145,7 @@ export interface CurrentUser {
   is_active: boolean;
   menu_permissions: MenuPermissionKey[];
   ui_theme: string | null; // 직원이 고른 화면 색 테마 (null = 클래식 블루)
+  company_ids: number[]; // 소속 회사 (겸직이면 여럿)
 }
 
 export function hasMenuPermission(user: CurrentUser | null | undefined, menu: MenuPermissionKey): boolean {

@@ -5,6 +5,7 @@ from sqlalchemy import BigInteger, Boolean, Date, DateTime, Enum, ForeignKey, In
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 from app.models.payment import PaymentType
 
@@ -12,7 +13,7 @@ if TYPE_CHECKING:
     from app.models.user import User
 
 
-class RecurringPayment(Base):
+class RecurringPayment(CompanyScoped, Base):
     """매달 정해진 날짜에 자동이체되는 항목. 활성 상태이면 해당 월의 입출금 내역이 자동으로 기록된다."""
 
     __tablename__ = "recurring_payments"

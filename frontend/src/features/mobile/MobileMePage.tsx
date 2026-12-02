@@ -1,4 +1,5 @@
 import { Fingerprint, LogOut, Plus, Trash2 } from "lucide-react";
+import { CompanySwitcher } from "../../components/layout/CompanySwitcher";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDialog } from "../../components/ui/dialog/useDialog";
@@ -77,6 +78,12 @@ export function MobileMePage() {
         <p className="text-xs text-text-muted mt-0.5 break-all">
           사번 {user?.employee_no} · {user?.email}
         </p>
+      </MobileCard>
+
+      {/* 회사 분리: 관리자·겸직 직원은 여기서 회사를 바꾼다 */}
+      <h2 className="text-sm font-semibold px-1">회사</h2>
+      <MobileCard className="py-3">
+        <CompanySwitcher />
       </MobileCard>
 
       <h2 className="text-sm font-semibold px-1">화면 테마</h2>

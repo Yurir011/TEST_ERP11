@@ -1,4 +1,3 @@
-import os
 from io import BytesIO
 
 import openpyxl
@@ -6,13 +5,12 @@ from openpyxl.drawing.image import Image as XLImage
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from app.config import settings
 from app.logging_config import get_logger
 from app.models.client import Client
 from app.models.project import Project
 from app.models.project_document import ProjectDocType, ProjectDocument, ProjectDocumentStatus, calc_amount
-from app.services.certificate_pdf import STAMP_PATH
 from app.services.money import vat_amount
+from app.core.company import company_info, company_stamp_path
 
 logger = get_logger("ProjectDocumentExcel")
 
@@ -46,8 +44,8 @@ def generate_project_document_excel(doc: ProjectDocument, project: Project | Non
 
     meta_rows = [
         ("프로젝트", doc.project_display_name),
-        ("공급자", settings.company_name),
-        ("공급자 대표자", settings.company_ceo_name or "-"),
+        ("공급자", company_info().name),
+        ("공급자 대표자", company_info().ceo_name or "-"),
         ("거래처", doc.client_name),
         ("거래처 대표자", (client.ceo_name if client else None) or "-"),
         ("담당자", doc.manager_name or "-"),
@@ -104,9 +102,10 @@ def generate_project_document_excel(doc: ProjectDocument, project: Project | Non
     ws.cell(row=row_idx, column=1, value=f"결재자 : {approver_name}").font = Font(bold=True)
     ws.cell(row=row_idx, column=3, value=f"승인일 : {reviewed_date}")
 
-    if doc.status == ProjectDocumentStatus.approved and os.path.exists(STAMP_PATH):
+    stamp_path = company_stamp_path(doc.company_id)  # 회사 분리: 그 문서 회사의 직인
+    if doc.status == ProjectDocumentStatus.approved and stamp_path:
         try:
-            stamp_img = XLImage(STAMP_PATH)
+            stamp_img = XLImage(stamp_path)
             stamp_img.width = 60
             stamp_img.height = 60
             ws.add_image(stamp_img, f"D{row_idx - 1}")

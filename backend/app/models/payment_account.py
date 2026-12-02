@@ -4,12 +4,13 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueCon
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 
 ACCOUNT_KINDS = ("card", "bank")  # 법인카드 / 계좌
 
 
-class PaymentAccount(Base):
+class PaymentAccount(CompanyScoped, Base):
     """입출금에서 고르는 법인카드·계좌 목록. 관리자가 추가·수정·삭제한다.
 
     입출금(payments.card_type / bank_type)·정기 지출·품의서 결제에는 이 표의 code 가 저장된다.

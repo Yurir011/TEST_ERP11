@@ -8,7 +8,7 @@ export function PartnerSidebar() {
     <aside className="w-64 shrink-0 bg-sidebar border-r border-border h-screen sticky top-0 flex flex-col overflow-x-hidden">
       <div className="pt-3" />
       <div className="pl-[17px] pr-3 pb-5 flex flex-col items-start">
-        <Logo />
+        <Logo company="bench" />
         <p className="text-xs text-text-muted leading-tight mt-1 whitespace-nowrap">협력업체</p>
       </div>
       <nav className="px-3 space-y-1 shrink-0">

@@ -35,6 +35,7 @@ from app.core.security import create_access_token, hash_password  # noqa: E402
 from app.database import Base, engine, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.client import Client  # noqa: E402
+from app.models.company import UserCompany  # noqa: E402
 from app.models.user import JobGrade, JobTitle, User, UserRole  # noqa: E402
 
 # 최후의 안전장치: DB 이름이 erp_test 가 아니면 테스트를 시작하지 않는다.
@@ -102,7 +103,7 @@ _user_seq = {"n": 0}
 
 @pytest.fixture()
 def make_user(db):
-    def _make(role=UserRole.employee, title=None, menu_permissions=None, is_active=True, name=None) -> User:
+    def _make(role=UserRole.employee, title=None, menu_permissions=None, is_active=True, name=None, company_id=1) -> User:
         _user_seq["n"] += 1
         n = _user_seq["n"]
         user = User(
@@ -118,6 +119,8 @@ def make_user(db):
             menu_permissions=menu_permissions or [],
         )
         db.add(user)
+        db.flush()
+        db.add(UserCompany(user_id=user.id, company_id=company_id))  # 회사 분리: 기본 소속은 벤치소프트(1)
         db.flush()
         return user
 

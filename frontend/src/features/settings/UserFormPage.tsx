@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { MainLayout } from "../../components/layout/MainLayout";
-import { MENU_PERMISSION_OPTIONS, type CurrentUser, type JobGrade, type JobTitle, type MenuPermissionKey } from "../../lib/auth";
+import { MENU_PERMISSION_OPTIONS, getCompanyId, type Company, type CurrentUser, type JobGrade, type JobTitle, type MenuPermissionKey } from "../../lib/auth";
 import { ApiError, apiDelete, apiGet, apiPost, apiPut } from "../../lib/api";
 import { logDebug, logError } from "../../lib/logger";
 import { todayISO } from "../../lib/date";
@@ -48,6 +48,12 @@ export function UserFormPage() {
   const [birthDate, setBirthDate] = useState("");
   const [address, setAddress] = useState("");
   const [menuPermissions, setMenuPermissions] = useState<MenuPermissionKey[]>([]);
+  // 회사 분리: 소속 (필수, 겸직이면 여럿). 새 직원은 지금 보고 있는 회사를 먼저 골라 둔다.
+  const [allCompanies, setAllCompanies] = useState<Company[]>([]);
+  const [companyIds, setCompanyIds] = useState<number[]>(() => {
+    const cur = Number(getCompanyId());
+    return !isEdit && cur ? [cur] : [];
+  });
   const [cardRows, setCardRows] = useState<CardRow[]>([]);
   const [removedCards, setRemovedCards] = useState<PaymentAccount[]>([]);
   const { all: allAccounts, loaded: accountsLoaded } = usePaymentAccounts();
@@ -56,6 +62,13 @@ export function UserFormPage() {
   const [isLoading, setIsLoading] = useState(isEdit);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    logDebug("UserForm", "회사 목록 조회 (소속 지정용)");
+    apiGet<Company[]>("/api/companies/all")
+      .then(setAllCompanies)
+      .catch((err) => logError("UserForm", "회사 목록 조회 실패", err));
+  }, []);
 
   useEffect(() => {
     if (isEdit) return;
@@ -83,6 +96,7 @@ export function UserFormPage() {
         setBirthDate(found.birth_date ?? "");
         setAddress(found.address ?? "");
         setMenuPermissions(found.menu_permissions ?? []);
+        setCompanyIds(found.company_ids ?? []);
       })
       .catch((err) => {
         logError("UserForm", "조회 실패", err);
@@ -138,6 +152,10 @@ export function UserFormPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (companyIds.length === 0) {
+      setError("소속 회사를 하나 이상 골라 주세요.");
+      return;
+    }
     for (const r of cardRows) {
       if (!r.issuer.trim() || !/^\d{4}$/.test(r.last4.trim())) {
         setError("법인카드는 카드사와 카드번호 끝 4자리(숫자)를 모두 입력해주세요.");
@@ -156,6 +174,7 @@ export function UserFormPage() {
           birth_date: birthDate || null,
           address: address.trim() || null,
           menu_permissions: menuPermissions,
+          company_ids: companyIds,
         });
       } else {
         const created = await apiPost<{ id: number }>("/api/users", {
@@ -168,6 +187,7 @@ export function UserFormPage() {
           birth_date: birthDate || null,
           address: address.trim() || null,
           menu_permissions: menuPermissions,
+          company_ids: companyIds,
         });
         savedId = created.id;
       }
@@ -207,6 +227,27 @@ export function UserFormPage() {
           </div>
 
           <div className="flex flex-col gap-4 min-w-0">
+            <section className="bg-surface border border-border rounded-2xl p-5">
+              <h2 className="text-sm font-semibold mb-1">
+                소속 회사 <span className="text-danger">*</span>
+              </h2>
+              <p className="text-xs text-text-muted mb-3">두 회사에서 일하면 둘 다 고릅니다(겸직). 소속 회사의 자료만 볼 수 있습니다.</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="소속 회사">
+                {allCompanies.map((c) => (
+                  <label key={c.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer hover:bg-bg ${companyIds.includes(c.id) ? "border-primary bg-tile-blue" : "border-border"}`}>
+                    <input
+                      type="checkbox"
+                      checked={companyIds.includes(c.id)}
+                      onChange={() => setCompanyIds((prev) => (prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id].sort()))}
+                      className="accent-primary"
+                    />
+                    {c.name}
+                  </label>
+                ))}
+              </div>
+              {companyIds.length === 0 && <p className="text-xs text-danger mt-2">소속 회사를 하나 이상 골라야 저장할 수 있습니다.</p>}
+            </section>
+
             <section className="bg-surface border border-border rounded-2xl p-5">
               <h2 className="text-sm font-semibold mb-3">계정 정보</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

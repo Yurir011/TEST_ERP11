@@ -1,12 +1,16 @@
 import enum
+from typing import TYPE_CHECKING
 from datetime import date, datetime
 
 from sqlalchemy import Boolean, Date, DateTime, Enum, String
 from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from app.database import Base
+
+if TYPE_CHECKING:
+    from app.models.company import UserCompany
 
 # 일반직원에게 관리자가 개별로 열람 권한을 부여할 수 있는 메뉴 목록 (체크리스트에서 사용)
 MENU_PERMISSION_KEYS = ("projects", "clients", "transactions", "payments", "notices", "tax_invoice")
@@ -82,3 +86,10 @@ class User(Base):
     # 직원이 고른 화면 색 테마 키 (None = 기본 클래식 블루). 허용 키는 app/schemas/user.py 의 UI_THEMES
     ui_theme: Mapped[str | None] = mapped_column(String(20), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    # 회사 분리: 소속 회사 (겸직이면 여럿). 직원 화면·API 에는 company_ids 로 내보낸다.
+    company_links: Mapped[list["UserCompany"]] = relationship(cascade="all, delete-orphan", order_by="UserCompany.company_id")  # 필요할 때만 읽는다 (메신저 목록 등 쿼리 수 유지)
+
+    @property
+    def company_ids(self) -> list[int]:
+        return [link.company_id for link in self.company_links]

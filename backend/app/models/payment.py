@@ -8,6 +8,7 @@ from sqlalchemy import BigInteger, Boolean, Date, DateTime, Enum, ForeignKey, Nu
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 
 if TYPE_CHECKING:
@@ -64,7 +65,7 @@ PAYMENT_CATEGORY_ITEMS: dict[str, tuple[str, ...]] = {
 }
 
 
-class Payment(Base):
+class Payment(CompanyScoped, Base):
     __tablename__ = "payments"
 
     id: Mapped[int] = mapped_column(primary_key=True)

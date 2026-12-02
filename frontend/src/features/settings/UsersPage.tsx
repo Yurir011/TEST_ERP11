@@ -1,4 +1,4 @@
-import { Handshake, History, KeyRound, Monitor, Pencil, Plus, Search, UserX, UserCheck } from "lucide-react";
+import { Building2, Handshake, History, KeyRound, Monitor, Pencil, Plus, Search, UserX, UserCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { MainLayout } from "../../components/layout/MainLayout";
@@ -57,7 +57,7 @@ function permissionText(user: CurrentUser): string {
 }
 
 export function UsersPage() {
-  const { user: me } = useAuth();
+  const { user: me, companies } = useAuth();
   const [users, setUsers] = useState<CurrentUser[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resetTargetId, setResetTargetId] = useState<number | null>(null);
@@ -107,6 +107,8 @@ export function UsersPage() {
     }
   }
 
+  // 회사 분리: 소속 회사 이름 (관리자는 모든 회사 목록을 가진다)
+  const companyNames = (ids: number[] | undefined) => (ids ?? []).map((cid) => companies?.find((c) => c.id === cid)?.name ?? `#${cid}`).join(", ");
   const keyword = query.trim().toLowerCase();
   const listed = (users ?? []).filter(
     (u) => !keyword || [u.name, u.employee_no, u.email].some((v) => v.toLowerCase().includes(keyword))
@@ -138,6 +140,13 @@ export function UsersPage() {
               변경 이력
             </Link>
           )}
+          <Link
+            to="/settings/companies"
+            className="flex items-center gap-1.5 text-xs border border-border rounded-lg px-3 py-2 hover:bg-surface"
+          >
+            <Building2 size={14} />
+            회사 정보
+          </Link>
           <Link
             to="/settings/partners"
             className="flex items-center gap-1.5 text-xs border border-border rounded-lg px-3 py-2 hover:bg-surface"
@@ -189,7 +198,10 @@ export function UsersPage() {
                 <Avatar user={u} size="sm" />
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold truncate">{u.name}</span>
-                  <span className="block text-xs text-text-muted">{GRADE_LABELS[u.grade]}</span>
+                  <span className="block text-xs text-text-muted">
+                    {GRADE_LABELS[u.grade]}
+                    {companyNames(u.company_ids) && <span className="ml-1 text-primary">· {companyNames(u.company_ids)}</span>}
+                  </span>
                 </span>
               </button>
             ))}
@@ -216,6 +228,8 @@ export function UsersPage() {
                     <div className="mt-0.5 text-xs text-text-muted">
                       {GRADE_LABELS[selected.grade]}
                       {selected.title ? ` · ${TITLE_LABELS[selected.title]}` : ""}
+                      {" · 소속 "}
+                      <b className="text-primary">{companyNames(selected.company_ids) || "미지정"}</b>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1.5">

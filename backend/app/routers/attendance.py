@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import extract
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.company import company_member_ids, current_company_id
 from app.core.deps import get_current_user, require_admin
 from app.database import get_db
 from app.logging_config import get_logger
@@ -186,6 +187,8 @@ def get_all_attendance(
     logger.debug(f"[Attendance] 전체 근태 조회(관리자): by={current_user.id}, {year}-{month}, user_id={user_id}")
     _auto_close_all_stale_records(db)
     query = _month_query(db, year, month)
+    # 회사 분리: 지금 회사 소속 직원의 근태만 (겸직 직원은 두 회사에 모두 보인다)
+    query = query.filter(Attendance.user_id.in_(company_member_ids(db, current_company_id())))
     if user_id is not None:
         query = query.filter(Attendance.user_id == user_id)
     records = query.order_by(Attendance.work_date.desc(), Attendance.user_id).all()

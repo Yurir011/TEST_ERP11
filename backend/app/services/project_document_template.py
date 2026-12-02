@@ -13,6 +13,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.properties import PageSetupProperties
 from sqlalchemy.orm import Session
 
+from app.core.company import scoped_company
 from app.config import settings
 from app.logging_config import get_logger
 from app.models.project_document import DOC_CURRENCY_SYMBOLS, DocCurrency, ProjectDocType, ProjectDocument, calc_amount
@@ -602,6 +603,7 @@ def next_doc_no(db: Session, doc_type: ProjectDocType, issue_date: date) -> str:
         .count()
     )
     seq = count + 1
-    doc_no = f"{issue_date.strftime('%m%d')}-{seq:02d}"
+    # 회사 분리: 에픽바이오는 앞에 E (번호는 회사마다 따로 센다 — 위 조회가 회사별로 걸러진다)
+    doc_no = f"{scoped_company(db).doc_prefix}{issue_date.strftime('%m%d')}-{seq:02d}"
     logger.debug(f"[ProjectDocumentTemplate] 견적번호 채번: doc_type={doc_type}, issue_date={issue_date}, doc_no={doc_no}")
     return doc_no

@@ -6,6 +6,7 @@ from sqlalchemy import Boolean, Date, DateTime, Enum, ForeignKey, Integer, Strin
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 
 if TYPE_CHECKING:
@@ -24,7 +25,7 @@ class ProjectStatus(str, enum.Enum):
     discarded = "discarded"  # 폐기 (견적 이후 수주 실패/취소)
 
 
-class Project(Base):
+class Project(CompanyScoped, Base):
     __tablename__ = "projects"
 
     id: Mapped[int] = mapped_column(primary_key=True)

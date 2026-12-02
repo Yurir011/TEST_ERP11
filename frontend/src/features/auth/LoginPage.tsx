@@ -91,7 +91,12 @@ export function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-bg px-4">
       <div className="w-full max-w-sm bg-surface border border-border rounded-2xl p-8">
         <div className="flex flex-col items-center mb-6">
-          <Logo iconSize={30} textSize={24} className="mb-2" />
+          {/* 회사 분리: 두 회사가 함께 쓰는 로그인 화면 */}
+          <div className="mb-2 flex items-center gap-4">
+            <Logo iconSize={24} company="bench" />
+            <span className="h-6 w-px bg-border" aria-hidden />
+            <Logo iconSize={24} company="epik" />
+          </div>
           <p className="text-xs text-text-muted mt-1">사내 계정으로 로그인하세요</p>
         </div>
 

@@ -3,9 +3,9 @@ from io import BytesIO
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
 
-from app.config import settings
 from app.models.payment import Payment
 from app.services.payment_voucher_pdf import TYPE_LABELS, method_detail_text, proof_text
+from app.core.company import company_info
 
 
 def generate_payment_voucher_excel(payment: Payment) -> bytes:
@@ -34,7 +34,7 @@ def generate_payment_voucher_excel(payment: Payment) -> bytes:
 
     ws.merge_cells("A1:B1")
     title_cell = ws["A1"]
-    title_cell.value = f"{settings.company_name} {type_label} 전표"
+    title_cell.value = f"{company_info().name} {type_label} 전표"
     title_cell.font = Font(bold=True, size=14)
     title_cell.alignment = Alignment(horizontal="center", vertical="center")
     ws.row_dimensions[1].height = 28

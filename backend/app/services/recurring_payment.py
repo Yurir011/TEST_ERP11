@@ -62,6 +62,7 @@ def generate_recurring_payments(db: Session, today: date | None = None) -> int:
                 bank_type=tpl.bank_type,
                 memo=memo,
                 created_by=tpl.created_by,
+                company_id=tpl.company_id,  # 회사 분리: 서버 시작 때(요청 밖)도 템플릿의 회사로
             )
             db.add(payment)
             db.flush()

@@ -4,7 +4,6 @@ from datetime import date, datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from app.config import settings
 from app.logging_config import get_logger
 from app.models.client import Client
 from app.models.project_document import (
@@ -17,6 +16,7 @@ from app.models.project_document import (
 from app.models.transaction import Transaction, TransactionType
 from app.services.transaction_credit import credit_add
 from app.services.hometax_import import HometaxInvoice, HometaxItem, approval_key, digits_only, format_reg_no, is_valid_reg_no
+from app.core.company import company_info
 
 logger = get_logger("HometaxImport")
 
@@ -42,7 +42,7 @@ class PlanRow:
 
 
 def _our_reg_no() -> str:
-    return digits_only(settings.company_reg_no)
+    return digits_only(company_info().reg_no)
 
 
 def build_plan(db: Session, invoices: list[HometaxInvoice]) -> list[PlanRow]:

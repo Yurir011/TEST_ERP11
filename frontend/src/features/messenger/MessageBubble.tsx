@@ -2,7 +2,7 @@ import { Download, FileText, Paperclip, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ApiError, downloadFile, openFile } from "../../lib/api";
 import { openAttachment } from "../../lib/openAttachment";
-import { getToken } from "../../lib/auth";
+import { authHeaders } from "../../lib/auth";
 import { logDebug, logError } from "../../lib/logger";
 import { useDialog } from "../../components/ui/dialog/useDialog";
 import { splitLinks } from "./linkify";
@@ -37,8 +37,7 @@ function ImageAttachment({ a }: { a: Attachment }) {
   useEffect(() => {
     let url: string | null = null;
     let cancelled = false;
-    const token = getToken();
-    fetch(attachmentPath(a), { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    fetch(attachmentPath(a), { headers: authHeaders() })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.blob();

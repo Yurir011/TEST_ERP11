@@ -1,10 +1,11 @@
 from datetime import date
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.audit import set_current_user
+from app.core.company import resolve_request_company
 from app.core.security import decode_access_payload
 from app.database import get_db
 from app.logging_config import get_logger
@@ -40,6 +41,7 @@ def resolve_user(db: Session, token: str) -> User:
 
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -49,6 +51,7 @@ def get_current_user(
 
     user = resolve_user(db, credentials.credentials)
     set_current_user(user)  # 감사 로그의 "누가"
+    resolve_request_company(request, db, user)  # 회사 분리: 이번 요청의 회사 (회사별 자료가 자동으로 걸러진다)
     return user
 
 

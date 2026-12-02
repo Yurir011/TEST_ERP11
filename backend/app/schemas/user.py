@@ -45,6 +45,7 @@ class UserOut(BaseModel):
     is_active: bool
     menu_permissions: list[str]
     ui_theme: str | None = None
+    company_ids: list[int] = []  # 소속 회사 (겸직이면 여럿)
 
 
 class UiThemeIn(BaseModel):
@@ -82,6 +83,7 @@ class UserCreate(BaseModel):
     birth_date: date | None = None
     address: str | None = None
     menu_permissions: list[str] = Field(default_factory=list)
+    company_ids: list[int] = Field(min_length=1)  # 소속 (필수, 겸직이면 여럿)
 
     _validate_menu_permissions = field_validator("menu_permissions")(_validate_menu_permissions)
 
@@ -94,6 +96,7 @@ class UserUpdate(BaseModel):
     birth_date: date | None = None
     address: str | None = None
     menu_permissions: list[str] = Field(default_factory=list)
+    company_ids: list[int] = Field(min_length=1)  # 소속 (필수, 겸직이면 여럿)
 
     _validate_menu_permissions = field_validator("menu_permissions")(_validate_menu_permissions)
 

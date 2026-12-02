@@ -1,4 +1,4 @@
-import { getToken, isPartnerSession } from "./auth";
+import { authHeaders, isPartnerSession } from "./auth";
 import { filenameFromDisposition, showFilePreview } from "./filePreview";
 import { logDebug, logError } from "./logger";
 
@@ -26,14 +26,13 @@ export function routeApiPath(path: string): string {
 async function request<T>(method: string, rawPath: string, body?: unknown): Promise<T> {
   const path = routeApiPath(rawPath);
   logDebug("Api", `${method} ${path} 요청 시작`);
-  const token = getToken();
 
   try {
     const res = await fetch(path, {
       method,
       headers: {
         "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...authHeaders(),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -66,10 +65,9 @@ export const apiDelete = <T = void>(path: string, body?: unknown) => request<T>(
 export async function downloadFile(rawPath: string, filename: string) {
   const path = routeApiPath(rawPath);
   logDebug("Api", `파일 다운로드 시작: ${path}`);
-  const token = getToken();
   try {
     const res = await fetch(path, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: authHeaders(),
     });
     if (!res.ok) {
       throw new ApiError(res.status, `HTTP ${res.status}`);
@@ -94,9 +92,8 @@ export async function downloadFile(rawPath: string, filename: string) {
 export async function fetchFileBytes(rawPath: string): Promise<ArrayBuffer> {
   const path = routeApiPath(rawPath);
   logDebug("Api", `파일 받기 시작: ${path}`);
-  const token = getToken();
   try {
-    const res = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const res = await fetch(path, { headers: authHeaders() });
     if (!res.ok) throw new ApiError(res.status, `HTTP ${res.status}`);
     const bytes = await res.arrayBuffer();
     logDebug("Api", `파일 받기 성공: ${path} (${bytes.byteLength}바이트)`);
@@ -110,10 +107,9 @@ export async function fetchFileBytes(rawPath: string): Promise<ArrayBuffer> {
 export async function openFile(rawPath: string, filename?: string) {
   const path = routeApiPath(rawPath);
   logDebug("Api", `파일 열기 시작: ${path}`);
-  const token = getToken();
   try {
     const res = await fetch(path, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: authHeaders(),
     });
     if (!res.ok) {
       throw new ApiError(res.status, `HTTP ${res.status}`);
@@ -137,14 +133,13 @@ export async function openFile(rawPath: string, filename?: string) {
 export async function apiUpload<T>(rawPath: string, file: File): Promise<T> {
   const path = routeApiPath(rawPath);
   logDebug("Api", `파일 업로드 시작: ${path}`);
-  const token = getToken();
   const formData = new FormData();
   formData.append("file", file);
 
   try {
     const res = await fetch(path, {
       method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: authHeaders(),
       body: formData,
     });
 
@@ -167,9 +162,8 @@ export async function apiUpload<T>(rawPath: string, file: File): Promise<T> {
 export async function apiUploadForm<T>(rawPath: string, form: FormData): Promise<T> {
   const path = routeApiPath(rawPath);
   logDebug("Api", `폼 업로드 시작: ${path}`);
-  const token = getToken();
   try {
-    const res = await fetch(path, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: form });
+    const res = await fetch(path, { method: "POST", headers: authHeaders(), body: form });
     if (!res.ok) {
       const errBody = await res.json().catch(() => null);
       const message = errBody?.detail ?? `HTTP ${res.status}`;

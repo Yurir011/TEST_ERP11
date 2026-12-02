@@ -5,6 +5,7 @@ from sqlalchemy import text
 from app import models  # noqa: F401  (테이블 메타데이터 등록을 위해 import)
 from app.config import settings
 from app.core.audit import end_request, start_request
+from app.core.company_scope import end_scope, start_scope
 from app.core.db_revision import check_db_revision
 from app.core.startup_checks import enforce_security_settings
 from app.database import SessionLocal, engine
@@ -21,6 +22,7 @@ from app.routers import (
     client_app,
     client_public,
     clients,
+    companies,
     contacts,
     devices,
     documents,
@@ -67,9 +69,11 @@ push_service.install_notification_hook()  # 업무 알림이 커밋되면 모바
 @app.middleware("http")
 async def audit_context_middleware(request: Request, call_next):
     token = start_request(request.client.host if request.client else None, f"{request.method} {request.url.path}")
+    scope_token = start_scope()  # 회사 분리: 로그인 확인 때 이 요청의 회사가 채워진다
     try:
         return await call_next(request)
     finally:
+        end_scope(scope_token)
         end_request(token)
 
 
@@ -80,7 +84,7 @@ app.add_middleware(
     allow_origins=settings.cors_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Company-Id"],
 )
 
 app.include_router(auth.router)
@@ -118,6 +122,7 @@ app.include_router(payments.router)
 app.include_router(payment_accounts.router)
 app.include_router(recurring_payments.router)
 app.include_router(users.router)
+app.include_router(companies.router)
 app.include_router(mail.router)
 app.include_router(messenger.router)
 app.include_router(messenger_ws.router)

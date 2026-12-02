@@ -3,6 +3,7 @@ from app.models.approval_step import ApprovalStep
 from app.models.audit_log import AuditLog
 from app.models.attendance import Attendance
 from app.models.client import Client
+from app.models.company import Company, UserCompany
 from app.models.client_device import ClientDevice
 from app.models.contact import Contact, ContactFavorite
 from app.models.mail_log import MailLog
@@ -40,6 +41,8 @@ from app.models.user import User
 
 __all__ = [
     "User",
+    "Company",
+    "UserCompany",
     "PartnerAccount",
     "ProjectPartnerShare",
     "Notice",

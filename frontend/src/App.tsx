@@ -70,6 +70,7 @@ const UsersPage = lazyPage(() => import("./features/settings/UsersPage"), "Users
 const DevicesPage = lazyPage(() => import("./features/settings/DevicesPage"), "DevicesPage");
 const AuditLogsPage = lazyPage(() => import("./features/settings/AuditLogsPage"), "AuditLogsPage");
 const UserFormPage = lazyPage(() => import("./features/settings/UserFormPage"), "UserFormPage");
+const CompaniesPage = lazyPage(() => import("./features/settings/CompaniesPage"), "CompaniesPage");
 const PartnerAccountsPage = lazyPage(() => import("./features/settings/PartnerAccountsPage"), "PartnerAccountsPage");
 const MessengerPage = lazyPage(() => import("./features/messenger/MessengerPage"), "MessengerPage");
 const MailPage = lazyPage(() => import("./features/mail/MailPage"), "MailPage");
@@ -410,6 +411,14 @@ const desktopRoutes = (
         element={
           <ProtectedRoute requireAdmin siteAdminAllowed>
             <UsersPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/settings/companies"
+        element={
+          <ProtectedRoute requireAdmin siteAdminAllowed>
+            <CompaniesPage />
           </ProtectedRoute>
         }
       />

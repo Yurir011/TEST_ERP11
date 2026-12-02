@@ -143,7 +143,7 @@ def test_directory_query_count_is_fixed(client, api, people, make_user, auth_hea
     few = count()
     for i in range(10):
         make_user(name=f"추가{i}")
-    assert count() <= few + 0 and count() <= 8
+    assert count() <= few + 0 and count() <= 9  # 로그인 확인에 회사(소속) 조회 1번 포함 (예전 8)
 
 
 def test_directory_requires_login(client):

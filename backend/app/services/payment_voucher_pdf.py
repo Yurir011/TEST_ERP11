@@ -7,12 +7,12 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from app.config import settings
 from sqlalchemy.orm import object_session
 
 from app.models.payment import Payment, PaymentMethod, PaymentType, ProofType
 from app.services.payment_accounts import display_name
 from app.services.certificate_pdf import FONT_BOLD, FONT_REGULAR, _ensure_fonts_registered
+from app.core.company import company_info
 
 TYPE_LABELS = {PaymentType.deposit: "입금", PaymentType.withdrawal: "출금"}
 
@@ -102,7 +102,7 @@ def generate_payment_voucher_pdf(payment: Payment) -> bytes:
 
     elements = [
         Paragraph(f"{type_label} 전표", title_style),
-        Paragraph(_esc(settings.company_name), company_style),
+        Paragraph(_esc(company_info().name), company_style),
         table,
         Spacer(1, 14 * mm),
         Paragraph(f"작성일 : {payment.created_at.date().isoformat()}", footer_style),

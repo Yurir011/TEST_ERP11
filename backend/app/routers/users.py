@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.models.company import Company, UserCompany
 from app.core.approval import APPROVER_TITLES
 from app.core.deps import get_current_user, require_admin_or_site_admin
 from app.core.security import hash_password
@@ -25,6 +26,22 @@ def _generate_next_employee_no(db: Session) -> str:
     ]
     next_no = max(numeric_nos) + 1 if numeric_nos else DEFAULT_START_EMPLOYEE_NO
     return str(next_no)
+
+
+def _set_companies(db: Session, user: User, company_ids: list[int]) -> None:
+    """회사 분리: 소속 지정 (필수, 겸직이면 여럿). 없는 회사면 400."""
+    wanted = sorted(set(company_ids))
+    known = {c.id for c in db.query(Company).filter(Company.id.in_(wanted)).all()}
+    if not wanted or len(known) != len(wanted):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="소속 회사를 올바르게 골라 주세요.")
+    current = {link.company_id: link for link in user.company_links}
+    for cid, link in current.items():
+        if cid not in wanted:
+            user.company_links.remove(link)
+    for cid in wanted:
+        if cid not in current:
+            user.company_links.append(UserCompany(company_id=cid))
+    logger.debug(f"[Users] 소속 지정: user={user.email}, companies={wanted}")
 
 
 @router.get("", response_model=list[UserOut])
@@ -78,6 +95,7 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db), current_user
         address=payload.address,
         menu_permissions=payload.menu_permissions,
     )
+    _set_companies(db, user, payload.company_ids)
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -105,6 +123,7 @@ def update_user(
     user.address = payload.address
     user.role = new_role
     user.menu_permissions = payload.menu_permissions
+    _set_companies(db, user, payload.company_ids)
     db.commit()
     db.refresh(user)
     logger.debug(f"[Users] 수정: id={user_id}, menu_permissions={payload.menu_permissions}, by={current_user.id}")

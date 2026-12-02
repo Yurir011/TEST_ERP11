@@ -309,7 +309,7 @@ def test_conversation_list_uses_a_fixed_number_of_queries(client, api, users, au
     api.group(users["a"], [users["b"], users["c"]])
     many = count_queries()
     # 대화방이 1개에서 6개로 늘어도 쿼리 수가 늘지 않는다 (N+1 없음). 테스트는 세션 하나를 계속 써서 이미 읽은 것을 다시 읽지 않으므로 같거나 약간 적을 수 있다.
-    assert many <= few <= 8
+    assert many <= few <= 9  # 로그인 확인에 회사(소속) 조회 1번 포함 (예전 8)
 
 
 def test_mute_flag(api, users):

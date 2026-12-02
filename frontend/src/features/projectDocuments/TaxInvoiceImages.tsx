@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getToken } from "../../lib/auth";
+import { authHeaders } from "../../lib/auth";
 import { logDebug, logError } from "../../lib/logger";
 import type { ProjectDocument } from "./types";
 
@@ -11,10 +11,9 @@ function AuthImage({ docId, image }: { docId: number; image: ProjectDocument["im
   useEffect(() => {
     let objectUrl: string | null = null;
     let cancelled = false;
-    const token = getToken();
     logDebug("TaxInvoiceImages", `사진 불러오기 시작: doc_id=${docId}, image_id=${image.id}`);
     fetch(`/api/project-documents/${docId}/images/${image.id}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      headers: authHeaders(),
     })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);

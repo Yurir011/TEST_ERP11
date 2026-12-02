@@ -11,9 +11,9 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from app.config import settings
 from app.models.document import DocumentType
 from app.models.user import JobGrade, JobTitle, User
+from app.core.company import company_info, company_stamp_path
 
 FONT_REGULAR = "MalgunGothic"
 FONT_BOLD = "MalgunGothic-Bold"
@@ -26,14 +26,17 @@ SEAL_MARKER_EN = "(seal)"
 OFFLINE_SEAL_GAP = "&nbsp;" * 12
 
 _fonts_registered = False
-_stamp_image: ImageReader | None = None
+_stamp_images: dict[str, ImageReader] = {}
 
 
 def _get_stamp_image() -> ImageReader | None:
-    global _stamp_image
-    if _stamp_image is None and os.path.exists(STAMP_PATH):
-        _stamp_image = ImageReader(STAMP_PATH)
-    return _stamp_image
+    """지금 회사의 직인 (회사 분리: 회사마다 다르다. 없으면 직인 없이)."""
+    path = company_stamp_path()
+    if path is None:
+        return None
+    if path not in _stamp_images:
+        _stamp_images[path] = ImageReader(path)
+    return _stamp_images[path]
 
 
 class _StampedSignatureLine(Flowable):
@@ -201,14 +204,14 @@ def generate_certificate_pdf(
             ["Purpose", purpose or "For submission"],
         ]
         certify_sentence = "This is to certify that the above-named person is currently employed at our company."
-        signature_text = f"CEO: {settings.company_ceo_name or '-'}" + (
+        signature_text = f"CEO: {company_info().ceo_name or '-'}" + (
             f" {SEAL_MARKER_EN}" if use_stamp else f"{OFFLINE_SEAL_GAP}{SEAL_MARKER_EN}"
         )
         footer_lines = [
             f"Date Issued: {issued_date.isoformat()}",
-            f"{settings.company_name}",
+            f"{company_info().name}",
             signature_text,
-            f"Address: {settings.company_address or '-'}",
+            f"Address: {company_info().address or '-'}",
         ]
     else:
         grade_label = GRADE_LABELS.get(user.grade, "-")
@@ -235,17 +238,17 @@ def generate_certificate_pdf(
             if doc_type == DocumentType.employment
             else "위 사람은 상기 내용과 같이 근무하였음을 증명합니다."
         )
-        signature_text = f"대표자 : {settings.company_ceo_name or '-'}" + (
+        signature_text = f"대표자 : {company_info().ceo_name or '-'}" + (
             f" {SEAL_MARKER}" if use_stamp else f"{OFFLINE_SEAL_GAP}{SEAL_MARKER}"
         )
         footer_lines = [
             f"발급일 : {issued_date.isoformat()}",
-            f"{settings.company_name}",
+            f"{company_info().name}",
             signature_text,
-            f"주소 : {settings.company_address or '-'}",
+            f"주소 : {company_info().address or '-'}",
         ]
         if is_career:
-            footer_lines.append(f"사업자등록번호 : {settings.company_reg_no or '-'}")
+            footer_lines.append(f"사업자등록번호 : {company_info().reg_no or '-'}")
 
     table = Table(
         [[Paragraph(k, label_style), Paragraph(v, body_style)] for k, v in rows],

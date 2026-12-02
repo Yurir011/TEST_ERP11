@@ -3,6 +3,7 @@ from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.company import company_member_ids, current_company_id
 from app.core.approval import (
     advance_chain_self_approvals,
     approve_current_step,
@@ -115,7 +116,8 @@ def _adjustment_out(a: LeaveAdjustment) -> LeaveAdjustmentOut:
 def get_all_balances(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     """관리자: 재직 중인 직원 전체의 연차 현황 (입사일 기준 자동 발생 + 조정 − 사용)."""
     _require_admin(current_user)
-    users = db.query(User).filter(User.is_active.is_(True)).order_by(User.hire_date, User.id).all()
+    members = company_member_ids(db, current_company_id())  # 회사 분리: 지금 회사 소속 직원만
+    users = db.query(User).filter(User.is_active.is_(True), User.id.in_(members)).order_by(User.hire_date, User.id).all()
     today = date.today()
     logger.debug(f"[Leaves] 직원별 연차 현황 조회: count={len(users)}, by={current_user.id}")
     return [LeaveBalanceRowOut(user_id=u.id, user_name=u.name, **compute_balance(db, u, today).model_dump()) for u in users]
@@ -311,6 +313,7 @@ def get_all_leaves(
             logger.debug(f"[Leaves] 전체 조회 권한 없음, 접근 거부: user_id={current_user.id}")
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="관리자 권한이 필요합니다.")
         logger.debug(f"[Leaves] 전체 조회(관리자): by={current_user.id}, status={status_filter}")
+        query = query.filter(LeaveRequest.user_id.in_(company_member_ids(db, current_company_id())))  # 회사 분리
     if status_filter is not None:
         query = query.filter(LeaveRequest.status == status_filter)
     records = query.order_by(LeaveRequest.created_at.desc()).all()
@@ -333,6 +336,7 @@ def get_team_calendar(
             LeaveRequest.status == LeaveStatus.approved,
             LeaveRequest.start_date < month_end,
             LeaveRequest.end_date >= month_start,
+            LeaveRequest.user_id.in_(company_member_ids(db, current_company_id())),  # 회사 분리: 지금 회사 팀원만
         )
         .order_by(LeaveRequest.start_date)
         .all()

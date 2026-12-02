@@ -89,7 +89,7 @@ def test_permission_change_and_password_reset(client, db, h, make_user):
     staff = make_user(name="직원", menu_permissions=["clients"])
     res = client.put(
         f"/api/users/{staff.id}", headers=h,
-        json={"name": "직원", "grade": "staff", "title": None, "menu_permissions": ["clients", "payments"], "hire_date": "2020-01-01"},
+        json={"name": "직원", "grade": "staff", "title": None, "menu_permissions": ["clients", "payments"], "hire_date": "2020-01-01", "company_ids": [1]},
     )
     assert res.status_code == 200, res.text
     perm = _logs(db, entity_type="user", entity_id=staff.id, action="update")

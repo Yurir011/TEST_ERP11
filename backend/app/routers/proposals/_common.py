@@ -5,6 +5,7 @@ from datetime import date, datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session, joinedload, object_session
 
+from app.core.company import scoped_company
 from app.services.project_rounds import round_info
 from app.logging_config import get_logger
 from app.models.approval_step import ApprovalStep, ApprovalStepStatus, ApprovalTargetType
@@ -53,7 +54,9 @@ def next_proposal_no(db: Session, issue_date: date) -> str:
 
     순번은 그 날짜에 이미 발급된 번호 중 가장 큰 순번 + 1 이다. (건수 + 1 로 하면 같은 날 품의서를 지운 뒤
     새로 쓸 때 이미 있는 번호와 겹쳐 저장이 실패한다.)"""
-    prefix = f"BS-품의-{DEPARTMENT_CODE}-{issue_date.strftime('%y%m%d')}-"
+    # 회사 분리: 벤치소프트는 BS-, 에픽바이오는 E- 로 시작한다 (번호는 회사마다 따로 센다 — 조회가 회사별로 걸러진다)
+    head = scoped_company(db).doc_prefix or "BS"
+    prefix = f"{head}-품의-{DEPARTMENT_CODE}-{issue_date.strftime('%y%m%d')}-"
     used = [r[0] for r in db.query(Proposal.doc_no).filter(Proposal.doc_no.like(f"{prefix}%")).all()]
     last = max((int(n[len(prefix):]) for n in used if n[len(prefix):].isdigit()), default=0)
     doc_no = f"{prefix}{last + 1:02d}"

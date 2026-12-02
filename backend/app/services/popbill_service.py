@@ -12,6 +12,7 @@ from app.logging_config import get_logger
 from app.models.client import Client
 from app.models.project_document import ProjectDocument, calc_amount, format_price
 from app.services.money import vat_amount
+from app.core.company import company_info
 
 logger = get_logger("PopbillService")
 
@@ -116,7 +117,7 @@ def find_missing_client_fields(client: Client) -> list[str]:
 
 
 def supplier_email(user_email: str | None) -> str:
-    return settings.company_email or user_email or ""
+    return company_info().email or user_email or ""
 
 
 def build_taxinvoice(doc: ProjectDocument, client: Client, issuer_email: str | None = None) -> Taxinvoice:
@@ -155,11 +156,11 @@ def build_taxinvoice(doc: ProjectDocument, client: Client, issuer_email: str | N
         writeDate=written,
         invoicerMgtKey=_mgt_key(doc),
         invoicerCorpNum=settings.popbill_corp_num,
-        invoicerCorpName=settings.company_name,
-        invoicerCEOName=settings.company_ceo_name,
-        invoicerAddr=settings.company_address,
-        invoicerBizType=settings.company_biz_type,
-        invoicerBizClass=settings.company_biz_class,
+        invoicerCorpName=company_info().name,
+        invoicerCEOName=company_info().ceo_name,
+        invoicerAddr=company_info().address,
+        invoicerBizType=company_info().biz_type,
+        invoicerBizClass=company_info().biz_class,
         invoiceeType="사업자",
         invoiceeCorpNum=biz_no,
         invoiceeCorpName=client.name,

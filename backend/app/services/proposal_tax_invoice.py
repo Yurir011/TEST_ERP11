@@ -28,6 +28,7 @@ from app.models.project_document import (
 )
 from app.models.proposal import PURCHASE_KIND, Proposal, ProposalAttachment, ProposalAttachmentKind
 from app.models.user import User, has_menu_permission
+from app.core.company import company_info
 
 logger = get_logger("ProposalTaxInvoice")
 
@@ -87,7 +88,7 @@ def register_from_attachment(db: Session, p: Proposal, att: ProposalAttachment, 
 
     # 거래처: 품의서에 올린 것은 받은 계산서이므로 공급자가 거래처다. 읽지 못하면 품의서의 거래처.
     # 단, 우리 회사가 공급자로 읽힌 경우(잘못 올렸거나 인식 오류)에는 인식 결과를 믿지 않고 품의서 값을 쓴다.
-    ours = _digits(settings.company_reg_no)
+    ours = _digits(company_info().reg_no)
     party = ocr.supplier if ocr is not None and not (ours and _digits(ocr.supplier.reg_no) == ours) else None
     client_name = (party.name if party and party.name else None) or p.vendor_name or "거래처 미확인"
     snapshot = {k: v for k, v in party.__dict__.items() if v} if party else {}

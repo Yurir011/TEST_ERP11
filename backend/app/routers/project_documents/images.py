@@ -16,6 +16,7 @@ from app.services.tax_invoice_ocr import recognize_tax_invoice
 
 from app.routers.project_documents._common import PREFIX, _get_doc_or_404, _to_out_db, logger
 from app.services.upload_check import ATTACHMENT_TYPES, EXTENSIONS, IMAGE_TYPES, read_upload
+from app.core.company import company_info
 
 
 router = APIRouter(prefix=PREFIX, tags=["project-documents"])
@@ -49,7 +50,7 @@ def ocr_tax_invoice(file: UploadFile = File(...), current_user: User = Depends(g
         logger.error(f"[ProjectDocuments] 세금계산서 사진 인식 실패: {exc}")
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="이미지를 인식하지 못했습니다. 다른 파일로 시도하거나 직접 입력해주세요.")
 
-    ours = _normalize_company_no(settings.company_reg_no)
+    ours = _normalize_company_no(company_info().reg_no)
     direction = None
     counterparty = None
     if ours and _normalize_company_no(r.supplier.reg_no) == ours:

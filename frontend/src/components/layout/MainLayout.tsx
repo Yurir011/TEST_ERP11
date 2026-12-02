@@ -8,6 +8,7 @@ import { AttendanceToggle } from "../../features/attendance/AttendanceToggle";
 import { DesktopUpdateNotice } from "../../features/desktop/DesktopUpdateNotice";
 import { TITLE_LABELS } from "../../lib/auth";
 import { BackButton } from "../ui/BackButton";
+import { CompanySwitcher } from "./CompanySwitcher";
 import { PartnerSidebar } from "./PartnerSidebar";
 import { Sidebar } from "./Sidebar";
 import { SiteAdminSidebar } from "./SiteAdminSidebar";
@@ -102,6 +103,7 @@ export function MainLayout({ title, description, actions, showBack = false, hide
         <DesktopUpdateNotice />
         {user && (
           <div className="flex items-center justify-end gap-3 mb-4">
+            <CompanySwitcher />
             <span className="text-sm text-text">
               {user.name} <span className="text-text-muted">{user.title ? TITLE_LABELS[user.title] : "사원"}</span>
             </span>

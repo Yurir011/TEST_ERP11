@@ -6,6 +6,7 @@ from sqlalchemy import JSON, Boolean, Date, DateTime, Enum, ForeignKey, Integer,
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 from app.services.money import line_amount
 
@@ -59,7 +60,7 @@ class TaxInvoicePurpose(str, enum.Enum):
     receipt = "영수"  # 대금 입금 후, 영수증 대용으로 발행
 
 
-class ProjectDocument(Base):
+class ProjectDocument(CompanyScoped, Base):
     """문서관리에서 작성하는 견적서/거래명세서/세금계산서.
     프로젝트 상세 화면의 SalesDocument(품목별 PDF 발행)과는 별개로,
     추후 엑셀 자동 입력 및 홈택스/팝빌 연동을 염두에 둔 단순 입력 기록이다.

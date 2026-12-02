@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 
 if TYPE_CHECKING:
@@ -19,7 +20,7 @@ class TransactionType(str, enum.Enum):
     purchase = "purchase"  # 매입
 
 
-class Transaction(Base):
+class Transaction(CompanyScoped, Base):
     __tablename__ = "transactions"
 
     id: Mapped[int] = mapped_column(primary_key=True)

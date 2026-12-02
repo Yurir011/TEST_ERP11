@@ -6,6 +6,7 @@ from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 
 if TYPE_CHECKING:
@@ -25,7 +26,7 @@ class DocumentStatus(str, enum.Enum):
     withdrawn = "withdrawn"  # 기안자가 승인 전에 회수함 - 수정해 다시 신청하거나 폐기할 수 있다
 
 
-class DocumentIssue(Base):
+class DocumentIssue(CompanyScoped, Base):
     __tablename__ = "document_issues"
 
     id: Mapped[int] = mapped_column(primary_key=True)

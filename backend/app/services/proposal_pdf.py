@@ -7,12 +7,12 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import Flowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from app.config import settings
 from app.core.korean import object_particle
 from app.models.approval_step import ApprovalStepStatus
 from app.models.proposal import Proposal
 from app.models.user import JobTitle
 from app.services.certificate_pdf import FONT_BOLD, FONT_REGULAR, _ensure_fonts_registered
+from app.core.company import company_info
 
 CONTENT_MIN_LINES = 12  # 품의서 내용 칸 최소 줄 수
 
@@ -147,7 +147,7 @@ def generate_proposal_pdf(proposal: Proposal) -> bytes:
     footer_style = ParagraphStyle("Footer", fontName=FONT_REGULAR, fontSize=11, alignment=1, leading=18)
     company_style = ParagraphStyle("Company", fontName=FONT_BOLD, fontSize=12, alignment=1, spaceBefore=2 * mm)
 
-    letterhead = Paragraph(f"{settings.company_name}<br/><font size=8 color='#555555'>사내 품의 문서</font>", letterhead_style)
+    letterhead = Paragraph(f"{company_info().name}<br/><font size=8 color='#555555'>사내 품의 문서</font>", letterhead_style)
     approval_box = _approval_box(proposal, pdf.width)
     # 결재 도장 칸은 결재선 단계 수에 따라 너비가 달라지므로, 칸 너비를 도장 칸에 딱 맞춰 항상 오른쪽 끝에 붙인다.
     approval_box_width = sum(approval_box._colWidths)
@@ -267,7 +267,7 @@ def generate_proposal_pdf(proposal: Proposal) -> bytes:
         Paragraph("위와 같이 품의합니다.", footer_style),
         Spacer(1, 6 * mm),
         Paragraph(f"{proposal.issue_date.year}년 {proposal.issue_date.month}월 {proposal.issue_date.day}일", footer_style),
-        Paragraph(settings.company_name, company_style),
+        Paragraph(company_info().name, company_style),
         Spacer(1, 3 * mm),
         _BenchLogo(pdf.width),
     ]

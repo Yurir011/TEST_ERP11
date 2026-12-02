@@ -5,6 +5,7 @@ from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Tex
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 
 if TYPE_CHECKING:
@@ -36,7 +37,7 @@ class ScheduleDayColor(Base):
     color: Mapped[str] = mapped_column(String(20))
 
 
-class ScheduleEvent(Base):
+class ScheduleEvent(CompanyScoped, Base):
     __tablename__ = "schedule_events"
 
     id: Mapped[int] = mapped_column(primary_key=True)

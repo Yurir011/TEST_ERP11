@@ -17,6 +17,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { CompanySwitcher } from "../CompanySwitcher";
 import {
   Suspense,
   useCallback,
@@ -330,6 +331,7 @@ export function TabShell({ routes }: { routes: ReactNode }) {
               </button>
               {user && (
                 <>
+                  <CompanySwitcher />
                   <span className="text-sm text-text whitespace-nowrap">
                     {user.name} <span className="text-text-muted">{user.title ? TITLE_LABELS[user.title] : "사원"}</span>
                   </span>

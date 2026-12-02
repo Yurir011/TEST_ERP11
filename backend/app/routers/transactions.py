@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from fastapi.responses import Response
 from sqlalchemy.orm import Session, joinedload, object_session
 
-from app.config import settings
 from app.core.deps import require_menu_access
 from app.database import get_db
 from app.logging_config import get_logger
@@ -31,6 +30,7 @@ from app.services.hometax_import import HometaxParseError, parse_hometax_excel
 from app.services.transaction_list_excel import generate_transaction_list_excel
 from app.services.tax_invoice_ledger import invoice_amounts, is_sales_invoice
 from app.services.transaction_query import build_transaction_query, monthly_sums
+from app.core.company import company_info
 
 router = APIRouter(prefix="/api/transactions", tags=["transactions"])
 logger = get_logger("Transactions")
@@ -184,7 +184,7 @@ def preview_hometax_import(
         for p in plan
     ]
     return HometaxPreviewOut(
-        company_reg_no=settings.company_reg_no,
+        company_reg_no=company_info().reg_no,
         total=len(rows),
         new_count=sum(1 for r in rows if r.status == "new"),
         duplicate_count=sum(1 for r in rows if r.status == "duplicate"),

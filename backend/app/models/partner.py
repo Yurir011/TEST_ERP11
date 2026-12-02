@@ -4,10 +4,11 @@ from sqlalchemy import Boolean, Date, DateTime, ForeignKey, String, UniqueConstr
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.sql import func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 
 
-class PartnerAccount(Base):
+class PartnerAccount(CompanyScoped, Base):
     """협력업체(외부) 로그인 계정. 직원(users)과 표를 나눠 근태·연차·메신저 등 직원 목록에 섞이지 않게 한다.
 
     - 비밀번호는 관리자만 정하고 바꾼다 (업체 쪽 변경 기능 없음).

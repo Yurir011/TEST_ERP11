@@ -7,6 +7,7 @@ from sqlalchemy import JSON, BigInteger, Boolean, Date, DateTime, Enum, ForeignK
 from sqlalchemy.orm import Mapped, foreign, mapped_column, relationship
 from sqlalchemy.sql import false, func
 
+from app.core.company_scope import CompanyScoped
 from app.database import Base
 from app.models.approval_step import ApprovalStep, ApprovalTargetType
 
@@ -31,7 +32,7 @@ class ProposalStatus(str, enum.Enum):
     withdrawn = "withdrawn"  # 기안자가 승인 전에 회수함 - 수정해 다시 결재를 올리거나 삭제할 수 있다
 
 
-class Proposal(Base):
+class Proposal(CompanyScoped, Base):
     """품의서. 정해진 문구("1. 아래와 같이 OO을 진행하고자...")와 자유 서술 내용으로 구성되며,
     최대 3단계(부서장->팀장->대표)의 순차 결재를 거친다. 마지막 단계는 항상 대표다."""
 
