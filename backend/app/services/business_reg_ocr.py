@@ -214,3 +214,30 @@ def recognize_business_registration(image_bytes: bytes) -> BusinessRegFields:
     text = pytesseract.image_to_string(image, lang="kor", config="--psm 6")
     logger.debug(f"[BusinessRegOcr] OCR 인식 완료: text_len={len(text)}")
     return _extract_fields(text)
+
+
+PDF_RENDER_DPI = 300
+MIN_PDF_TEXT_CHARS = 30  # 글자 층의 한글이 이보다 적으면 스캔본으로 보고 그림으로 인식한다
+
+
+def recognize_business_registration_pdf(pdf_bytes: bytes) -> BusinessRegFields:
+    """사업자등록증 PDF(첫 쪽). 홈택스 발급본처럼 글자가 들어 있는 PDF 는 글자를 바로 읽고,
+    스캔본처럼 글자가 없거나 거기서 사업자번호를 못 찾으면 첫 쪽을 그림으로 바꿔 OCR 한다."""
+    import pymupdf  # PDF 를 쓸 때만 불러온다
+
+    with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
+        if doc.page_count == 0:
+            raise ValueError("빈 PDF 입니다.")
+        page = doc[0]
+        text = page.get_text("text", sort=True)
+        hangul = len(re.findall(r"[가-힣]", text))
+        logger.debug(f"[BusinessRegOcr] PDF 글자 층: pages={doc.page_count}, text_len={len(text)}, hangul={hangul}")
+        if hangul >= MIN_PDF_TEXT_CHARS:
+            fields = _extract_fields(text)
+            if fields.biz_reg_no:
+                logger.debug("[BusinessRegOcr] PDF 글자 층에서 항목 추출 완료")
+                return fields
+            logger.debug("[BusinessRegOcr] PDF 글자 층에서 사업자번호를 못 찾아 그림 인식으로 넘어감")
+        png = page.get_pixmap(dpi=PDF_RENDER_DPI).tobytes("png")
+    logger.debug(f"[BusinessRegOcr] PDF 첫 쪽을 그림으로 변환: size={len(png)}")
+    return recognize_business_registration(png)

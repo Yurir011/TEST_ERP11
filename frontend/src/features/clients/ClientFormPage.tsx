@@ -123,7 +123,7 @@ export function ClientFormPage() {
       });
       setOcrFilledCount(filled.length);
       if (filled.length === 0) {
-        setOcrError("이미지에서 항목을 인식하지 못했습니다. 항목을 직접 입력해주세요.");
+        setOcrError("파일에서 항목을 인식하지 못했습니다. 항목을 직접 입력해주세요.");
       }
       logDebug("ClientForm", `사업자등록증 인식 완료: ${filled.length}개 항목 채움`);
     } catch (err) {
@@ -295,7 +295,7 @@ export function ClientFormPage() {
               <input
                 ref={ocrInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
                 onChange={handleOcrFileSelect}
                 className="hidden"
               />
@@ -306,7 +306,7 @@ export function ClientFormPage() {
                 className="flex items-center gap-1.5 text-xs border border-border rounded-lg px-3 py-2 hover:bg-bg disabled:opacity-60"
               >
                 <FileScan size={14} />
-                {isOcrLoading ? "인식 중..." : "사업자등록증 이미지 업로드"}
+                {isOcrLoading ? "인식 중..." : "사업자등록증 업로드 (이미지·PDF)"}
               </button>
               {stagedBizRegFile && (
                 <p className="text-xs text-text-muted mt-1.5 flex items-center gap-1">

@@ -15,7 +15,7 @@ from app.schemas.client import BankbookOcrOut, BusinessRegOcrOut, ClientCreate, 
 from app.services.balance_history import BalanceHistoryEntry, build_balance_history
 from app.services.contact_sync import sync_client_contacts
 from app.services.bankbook_ocr import recognize_bankbook
-from app.services.business_reg_ocr import recognize_business_registration
+from app.services.business_reg_ocr import recognize_business_registration, recognize_business_registration_pdf
 from app.services.client_list_excel import generate_client_list_excel
 from app.services.upload_check import IMAGE_OR_PDF_TYPES, IMAGE_TYPES, read_upload
 
@@ -98,17 +98,18 @@ def export_clients_excel(
 def ocr_business_registration(
     file: UploadFile = File(...), current_user: User = Depends(require_menu_access("clients"))
 ):
-    """사업자등록증 이미지를 인식해 상호/사업자번호/대표자/주소/업태·업종을 추출한다(참조용 - 저장 전 반드시 확인 필요)."""
-    if file.content_type not in ALLOWED_IMAGE_TYPES:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="이미지 파일(jpg, png, webp)만 업로드할 수 있습니다.")
+    """사업자등록증 이미지·PDF를 인식해 상호/사업자번호/대표자/주소/업태·업종을 추출한다(참조용 - 저장 전 반드시 확인 필요)."""
+    if file.content_type not in ALLOWED_BIZ_REG_FILE_TYPES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="이미지(jpg, png, webp) 또는 PDF 파일만 업로드할 수 있습니다.")
 
-    raw = read_upload(file, IMAGE_TYPES)
-    logger.debug(f"[Clients] 사업자등록증 인식 시도: filename={file.filename}, size={len(raw)}, by={current_user.id}")
+    raw = read_upload(file, IMAGE_OR_PDF_TYPES)
+    is_pdf = file.content_type == "application/pdf"
+    logger.debug(f"[Clients] 사업자등록증 인식 시도: filename={file.filename}, size={len(raw)}, pdf={is_pdf}, by={current_user.id}")
     try:
-        fields = recognize_business_registration(raw)
+        fields = recognize_business_registration_pdf(raw) if is_pdf else recognize_business_registration(raw)
     except Exception as exc:  # noqa: BLE001
         logger.debug(f"[Clients] 사업자등록증 인식 실패: {exc}")
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="이미지를 인식하지 못했습니다. 다른 사진으로 시도해주세요.")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="파일을 인식하지 못했습니다. 다른 사진이나 PDF로 시도해주세요.")
 
     logger.debug(
         f"[Clients] 사업자등록증 인식 완료: name={fields.name}, biz_reg_no={fields.biz_reg_no}, by={current_user.id}"

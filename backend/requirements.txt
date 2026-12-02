@@ -32,6 +32,7 @@ watchfiles==1.2.0
 websockets==17.1
 openpyxl==3.1.5
 pytesseract==0.3.13
+PyMuPDF==1.28.2  # 사업자등록증 PDF 인식 (글자 읽기·그림 변환)
 pywin32==312
 popbill==1.64.2
 linkhub==1.6.0
